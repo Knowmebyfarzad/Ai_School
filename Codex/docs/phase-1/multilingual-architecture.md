@@ -10,7 +10,7 @@
 
 ## Locale registry
 
-Use one canonical locale registry shared by frontend build configuration and backend validation. Each entry contains:
+Use one canonical locale registry represented by the backend `locales` table and exported as a versioned shared configuration for frontend validation/build behavior. Each entry contains:
 
 - BCP 47 locale code, such as `fa`, `en`, or `pt-BR`
 - Display name and native display name
@@ -18,6 +18,8 @@ Use one canonical locale registry shared by frontend build configuration and bac
 - Enabled status
 - Whether it is the default locale
 - Formatting configuration where runtime defaults are insufficient
+
+Runtime enablement and the default locale come from the backend registry. The frontend keeps only the locale metadata required during routing/build and must fail validation when it disagrees with the canonical codes or directions.
 
 The roadmap contains two inconsistent preliminary language lists. Therefore, only Persian and English should be assumed during scaffolding; the complete eight-locale list and base locale require product approval before Phase 2 is finalized.
 

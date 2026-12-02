@@ -1,6 +1,6 @@
 # Phase 1 Architecture Package
 
-Status: complete for implementation planning
+Status: reviewed and approved for implementation planning
 
 This package converts the product roadmap into the technical decisions and boundaries needed to begin UI design, repository setup, and implementation. The administration panel and multilingual support are treated as cross-cutting concerns rather than later add-ons.
 
@@ -11,6 +11,7 @@ This package converts the product roadmap into the technical decisions and bound
 - [API catalog](api-catalog.md): versioned REST resource boundaries and the initial endpoint inventory.
 - [Roles and permissions](access-control.md): RBAC model, permission vocabulary, role matrix, sensitive-operation controls, and administration ownership by phase.
 - [Multilingual architecture](multilingual-architecture.md): URL, locale-selection, translation storage, fallback, RTL/LTR, formatting, and SEO policy.
+- [Formal review record](review.md): roadmap traceability, review findings, accepted assumptions, risks, and the Phase 1 exit decision.
 
 ## Decisions that govern implementation
 
@@ -22,6 +23,8 @@ This package converts the product roadmap into the technical decisions and bound
 6. User-facing records may be archived, but financial, access, and audit records are retained and cannot be hard-deleted through normal administration APIs.
 7. Secrets are server-only. Administration UI can show configuration status, never secret values.
 8. Localized UI strings and localized educational content use separate systems.
+9. Reliable post-payment work is persisted in the same transaction as payment, order, and enrollment state; external provider calls occur after commit.
+10. A refund records financial truth but does not silently revoke educational access. Refund/access policy requires an explicit audited action or product rule.
 
 ## Open decisions and their deadlines
 
@@ -45,5 +48,6 @@ This package converts the product roadmap into the technical decisions and bound
 - [x] Security, secret handling, and audit requirements are defined.
 - [x] Multilingual URLs, translations, fallback, and directionality are designed.
 - [x] Administration capabilities are mapped to their owning phases.
+- [x] Phase 1 artifacts have received a formal consistency and gap review.
 
 Phase 2 and Phase 3 may now begin without revisiting the foundational architecture. Open product decisions remain explicit and are required only before their listed deadlines.

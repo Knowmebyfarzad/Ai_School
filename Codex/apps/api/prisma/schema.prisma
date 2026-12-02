@@ -1,0 +1,580 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id                    String                  @id @default(uuid())
+  emailNormalized       String                  @unique @map("email_normalized")
+  emailDisplay          String                  @map("email_display")
+  passwordHash          String                  @map("password_hash")
+  displayName           String?                 @map("display_name")
+  preferredLocaleCode   String?                 @map("preferred_locale_code")
+  status                String                  @default("PENDING_VERIFICATION")
+  emailVerifiedAt       DateTime?               @map("email_verified_at")
+  createdAt             DateTime                @default(now()) @map("created_at")
+  updatedAt             DateTime                @updatedAt @map("updated_at")
+  disabledAt            DateTime?               @map("disabled_at")
+  preferredLocale       Locale?                 @relation(fields: [preferredLocaleCode], references: [code], onDelete: SetNull)
+  sessions              Session[]
+  recoveryTokens        PasswordRecoveryToken[]
+  userRoles             UserRole[]              @relation("UserRoles")
+  assignedRoles         UserRole[]              @relation("AssignedRoles")
+  securityEvents        SecurityEvent[]
+  createdPackages       Package[]               @relation("PackageCreatedBy")
+  updatedPackages       Package[]               @relation("PackageUpdatedBy")
+  carts                 Cart[]
+  orders                Order[]
+  enrollments           Enrollment[]            @relation("EnrollmentUser")
+  grantedEnrollments    Enrollment[]            @relation("EnrollmentGrantedBy")
+  lessonProgress        LessonProgress[]
+  auditLogs             AuditLog[]
+
+  @@map("users")
+}
+
+model Session {
+  id              String    @id @default(uuid())
+  userId          String    @map("user_id")
+  tokenHash       String    @unique @map("token_hash")
+  deviceLabel     String?   @map("device_label")
+  ipSummary       String?   @map("ip_summary")
+  userAgentSummary String?  @map("user_agent_summary")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  lastSeenAt      DateTime  @default(now()) @map("last_seen_at")
+  expiresAt       DateTime  @map("expires_at")
+  revokedAt       DateTime? @map("revoked_at")
+  revokeReason    String?   @map("revoke_reason")
+  user            User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, revokedAt, expiresAt])
+  @@map("sessions")
+}
+
+model PasswordRecoveryToken {
+  id             String    @id @default(uuid())
+  userId         String    @map("user_id")
+  tokenHash      String    @unique @map("token_hash")
+  requestedAt    DateTime  @default(now()) @map("requested_at")
+  expiresAt      DateTime  @map("expires_at")
+  usedAt         DateTime? @map("used_at")
+  invalidatedAt  DateTime? @map("invalidated_at")
+  contextSummary String?   @map("context_summary")
+  user           User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([expiresAt, usedAt])
+  @@map("password_recovery_tokens")
+}
+
+model Role {
+  id          String           @id @default(uuid())
+  code        String           @unique
+  name        String
+  isSystem    Boolean          @default(false) @map("is_system")
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+  userRoles   UserRole[]
+  permissions RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String           @id @default(uuid())
+  code        String           @unique
+  description String
+  roles       RolePermission[]
+
+  @@map("permissions")
+}
+
+model UserRole {
+  userId           String   @map("user_id")
+  roleId           String   @map("role_id")
+  assignedByUserId String?  @map("assigned_by_user_id")
+  assignedAt       DateTime @default(now()) @map("assigned_at")
+  user             User     @relation("UserRoles", fields: [userId], references: [id], onDelete: Restrict)
+  role             Role     @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  assignedBy       User?    @relation("AssignedRoles", fields: [assignedByUserId], references: [id], onDelete: SetNull)
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+model RolePermission {
+  roleId       String     @map("role_id")
+  permissionId String     @map("permission_id")
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model SecurityEvent {
+  id         String   @id @default(uuid())
+  userId     String?  @map("user_id")
+  eventType  String   @map("event_type")
+  outcome    String
+  requestId  String?  @map("request_id")
+  ipSummary  String?  @map("ip_summary")
+  detailJson String?  @map("detail_json")
+  createdAt  DateTime @default(now()) @map("created_at")
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@map("security_events")
+}
+
+model Locale {
+  code               String                     @id
+  displayName        String                     @map("display_name")
+  nativeName         String                     @map("native_name")
+  direction          String
+  isEnabled          Boolean                    @default(false) @map("is_enabled")
+  isDefault          Boolean                    @default(false) @map("is_default")
+  sortOrder          Int                        @default(0) @map("sort_order")
+  createdAt          DateTime                   @default(now()) @map("created_at")
+  updatedAt          DateTime                   @updatedAt @map("updated_at")
+  users              User[]
+  packageTranslations PackageTranslation[]
+  courseTranslations CourseTranslation[]
+  lessonTranslations LessonTranslation[]
+  categoryTranslations CategoryTranslation[]
+  settingTranslations SystemSettingTranslation[]
+
+  @@index([isEnabled, sortOrder])
+  @@map("locales")
+}
+
+model Package {
+  id           String               @id @default(uuid())
+  slug         String               @unique
+  baseLocale   String               @map("base_locale")
+  status       String               @default("DRAFT")
+  priceToman   Int                  @default(0) @map("price_toman")
+  publishedAt  DateTime?            @map("published_at")
+  archivedAt   DateTime?            @map("archived_at")
+  createdById  String?              @map("created_by_user_id")
+  updatedById  String?              @map("updated_by_user_id")
+  createdAt    DateTime             @default(now()) @map("created_at")
+  updatedAt    DateTime             @updatedAt @map("updated_at")
+  createdBy    User?                @relation("PackageCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy    User?                @relation("PackageUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  translations PackageTranslation[]
+  courses      PackageCourse[]
+  categories   PackageCategory[]
+  cartItems    CartItem[]
+  orderItems   OrderItem[]
+  enrollments  Enrollment[]
+
+  @@index([status, publishedAt])
+  @@map("packages")
+}
+
+model PackageTranslation {
+  id                String   @id @default(uuid())
+  packageId         String   @map("package_id")
+  localeCode        String   @map("locale_code")
+  title             String
+  summary           String?
+  description       String
+  seoTitle          String?  @map("seo_title")
+  seoDescription    String?  @map("seo_description")
+  translationStatus String   @default("DRAFT") @map("translation_status")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+  package           Package  @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  locale            Locale   @relation(fields: [localeCode], references: [code], onDelete: Restrict)
+
+  @@unique([packageId, localeCode])
+  @@map("package_translations")
+}
+
+model Course {
+  id           String              @id @default(uuid())
+  slug         String              @unique
+  baseLocale   String              @map("base_locale")
+  status       String              @default("DRAFT")
+  createdAt    DateTime            @default(now()) @map("created_at")
+  updatedAt    DateTime            @updatedAt @map("updated_at")
+  translations CourseTranslation[]
+  packages     PackageCourse[]
+  lessons      Lesson[]
+
+  @@map("courses")
+}
+
+model CourseTranslation {
+  id                String   @id @default(uuid())
+  courseId          String   @map("course_id")
+  localeCode        String   @map("locale_code")
+  title             String
+  summary           String?
+  description       String?
+  translationStatus String   @default("DRAFT") @map("translation_status")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+  course            Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  locale            Locale   @relation(fields: [localeCode], references: [code], onDelete: Restrict)
+
+  @@unique([courseId, localeCode])
+  @@map("course_translations")
+}
+
+model PackageCourse {
+  packageId String  @map("package_id")
+  courseId  String  @map("course_id")
+  sortOrder Int     @map("sort_order")
+  package   Package @relation(fields: [packageId], references: [id], onDelete: Restrict)
+  course    Course  @relation(fields: [courseId], references: [id], onDelete: Restrict)
+
+  @@id([packageId, courseId])
+  @@unique([packageId, sortOrder])
+  @@map("package_courses")
+}
+
+model Lesson {
+  id              String              @id @default(uuid())
+  courseId        String              @map("course_id")
+  slug            String
+  baseLocale      String              @map("base_locale")
+  status          String              @default("DRAFT")
+  sortOrder       Int                 @map("sort_order")
+  durationSeconds Int?                @map("duration_seconds")
+  createdAt       DateTime            @default(now()) @map("created_at")
+  updatedAt       DateTime            @updatedAt @map("updated_at")
+  course          Course              @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  translations    LessonTranslation[]
+  media           LessonMedia[]
+  progress        LessonProgress[]
+
+  @@unique([courseId, slug])
+  @@unique([courseId, sortOrder])
+  @@map("lessons")
+}
+
+model LessonTranslation {
+  id                String   @id @default(uuid())
+  lessonId          String   @map("lesson_id")
+  localeCode        String   @map("locale_code")
+  title             String
+  summary           String?
+  description       String?
+  translationStatus String   @default("DRAFT") @map("translation_status")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+  lesson            Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  locale            Locale   @relation(fields: [localeCode], references: [code], onDelete: Restrict)
+
+  @@unique([lessonId, localeCode])
+  @@map("lesson_translations")
+}
+
+model Category {
+  id           String                @id @default(uuid())
+  parentId     String?               @map("parent_id")
+  slug         String                @unique
+  baseLocale   String                @map("base_locale")
+  status       String                @default("DRAFT")
+  sortOrder    Int                   @default(0) @map("sort_order")
+  createdAt    DateTime              @default(now()) @map("created_at")
+  updatedAt    DateTime              @updatedAt @map("updated_at")
+  parent       Category?             @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children     Category[]            @relation("CategoryTree")
+  translations CategoryTranslation[]
+  packages     PackageCategory[]
+
+  @@map("categories")
+}
+
+model CategoryTranslation {
+  id                String   @id @default(uuid())
+  categoryId        String   @map("category_id")
+  localeCode        String   @map("locale_code")
+  name              String
+  description       String?
+  translationStatus String   @default("DRAFT") @map("translation_status")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+  category          Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  locale            Locale   @relation(fields: [localeCode], references: [code], onDelete: Restrict)
+
+  @@unique([categoryId, localeCode])
+  @@map("category_translations")
+}
+
+model PackageCategory {
+  packageId  String   @map("package_id")
+  categoryId String   @map("category_id")
+  package    Package  @relation(fields: [packageId], references: [id], onDelete: Restrict)
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  @@id([packageId, categoryId])
+  @@map("package_categories")
+}
+
+model MediaAsset {
+  id               String        @id @default(uuid())
+  storageKey       String        @unique @map("storage_key")
+  originalFilename String        @map("original_filename")
+  mimeType         String        @map("mime_type")
+  byteSize         BigInt        @map("byte_size")
+  checksumSha256   String        @map("checksum_sha256")
+  status           String        @default("UPLOADING")
+  processingJson   String?       @map("processing_json")
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
+  lessons          LessonMedia[]
+
+  @@map("media_assets")
+}
+
+model LessonMedia {
+  lessonId    String     @map("lesson_id")
+  mediaAssetId String    @map("media_asset_id")
+  purpose     String
+  sortOrder   Int        @map("sort_order")
+  lesson      Lesson     @relation(fields: [lessonId], references: [id], onDelete: Restrict)
+  mediaAsset  MediaAsset @relation(fields: [mediaAssetId], references: [id], onDelete: Restrict)
+
+  @@id([lessonId, mediaAssetId])
+  @@unique([lessonId, sortOrder])
+  @@map("lesson_media")
+}
+
+model Cart {
+  id        String     @id @default(uuid())
+  userId    String     @map("user_id")
+  status    String     @default("ACTIVE")
+  createdAt DateTime   @default(now()) @map("created_at")
+  updatedAt DateTime   @updatedAt @map("updated_at")
+  user      User       @relation(fields: [userId], references: [id], onDelete: Restrict)
+  items     CartItem[]
+
+  @@index([userId, status])
+  @@map("carts")
+}
+
+model CartItem {
+  cartId    String   @map("cart_id")
+  packageId String   @map("package_id")
+  quantity  Int      @default(1)
+  createdAt DateTime @default(now()) @map("created_at")
+  cart      Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  package   Package  @relation(fields: [packageId], references: [id], onDelete: Restrict)
+
+  @@id([cartId, packageId])
+  @@map("cart_items")
+}
+
+model Order {
+  id            String           @id @default(uuid())
+  orderNumber   String           @unique @map("order_number")
+  userId        String           @map("user_id")
+  status        String           @default("DRAFT")
+  subtotalToman Int              @map("subtotal_toman")
+  discountToman Int              @default(0) @map("discount_toman")
+  totalToman    Int              @map("total_toman")
+  currencyUnit  String           @default("TOMAN") @map("currency_unit")
+  placedAt      DateTime?        @map("placed_at")
+  paidAt        DateTime?        @map("paid_at")
+  expiresAt     DateTime?        @map("expires_at")
+  createdAt     DateTime         @default(now()) @map("created_at")
+  updatedAt     DateTime         @updatedAt @map("updated_at")
+  user          User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  items         OrderItem[]
+  payments      PaymentAttempt[]
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+  @@map("orders")
+}
+
+model OrderItem {
+  id                   String      @id @default(uuid())
+  orderId              String      @map("order_id")
+  packageId            String      @map("package_id")
+  packageTitleSnapshot String      @map("package_title_snapshot")
+  unitPriceToman       Int         @map("unit_price_toman")
+  quantity             Int         @default(1)
+  lineTotalToman       Int         @map("line_total_toman")
+  order                Order       @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  package              Package     @relation(fields: [packageId], references: [id], onDelete: Restrict)
+  enrollment           Enrollment?
+
+  @@map("order_items")
+}
+
+model PaymentAttempt {
+  id                      String              @id @default(uuid())
+  orderId                 String              @map("order_id")
+  providerCode            String              @map("provider_code")
+  status                  String              @default("CREATED")
+  idempotencyKey          String              @unique @map("idempotency_key")
+  providerRequestId       String?             @map("provider_request_id")
+  providerTransactionId   String?             @map("provider_transaction_id")
+  requestedAmountToman    Int                 @map("requested_amount_toman")
+  providerAmount          BigInt?             @map("provider_amount")
+  providerCurrencyUnit    String?             @map("provider_currency_unit")
+  failureCode             String?             @map("failure_code")
+  failureDetail           String?             @map("failure_detail")
+  createdAt               DateTime            @default(now()) @map("created_at")
+  updatedAt               DateTime            @updatedAt @map("updated_at")
+  order                   Order               @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  events                  PaymentEvent[]
+  transaction             PaymentTransaction?
+
+  @@unique([providerCode, providerRequestId])
+  @@unique([providerCode, providerTransactionId])
+  @@map("payment_attempts")
+}
+
+model PaymentEvent {
+  id              String         @id @default(uuid())
+  paymentAttemptId String        @map("payment_attempt_id")
+  providerEventId String?        @map("provider_event_id")
+  eventType       String         @map("event_type")
+  payloadSummary  String?        @map("payload_summary")
+  createdAt       DateTime       @default(now()) @map("created_at")
+  paymentAttempt  PaymentAttempt @relation(fields: [paymentAttemptId], references: [id], onDelete: Restrict)
+
+  @@unique([paymentAttemptId, providerEventId])
+  @@map("payment_events")
+}
+
+model PaymentTransaction {
+  id                String         @id @default(uuid())
+  paymentAttemptId  String         @unique @map("payment_attempt_id")
+  amountToman       Int            @map("amount_toman")
+  providerAmount    BigInt?        @map("provider_amount")
+  providerUnit      String?        @map("provider_unit")
+  verifiedAt        DateTime       @map("verified_at")
+  createdAt         DateTime       @default(now()) @map("created_at")
+  paymentAttempt    PaymentAttempt @relation(fields: [paymentAttemptId], references: [id], onDelete: Restrict)
+
+  @@map("payment_transactions")
+}
+
+model Enrollment {
+  id                String              @id @default(uuid())
+  userId            String              @map("user_id")
+  packageId         String              @map("package_id")
+  sourceType        String              @map("source_type")
+  sourceOrderItemId String?             @unique @map("source_order_item_id")
+  status            String              @default("ACTIVE")
+  startsAt          DateTime            @default(now()) @map("starts_at")
+  expiresAt         DateTime?           @map("expires_at")
+  grantedByUserId   String?             @map("granted_by_user_id")
+  revokeReason      String?             @map("revoke_reason")
+  createdAt         DateTime            @default(now()) @map("created_at")
+  updatedAt         DateTime            @updatedAt @map("updated_at")
+  user              User                @relation("EnrollmentUser", fields: [userId], references: [id], onDelete: Restrict)
+  package           Package             @relation(fields: [packageId], references: [id], onDelete: Restrict)
+  sourceOrderItem   OrderItem?          @relation(fields: [sourceOrderItemId], references: [id], onDelete: Restrict)
+  grantedBy         User?               @relation("EnrollmentGrantedBy", fields: [grantedByUserId], references: [id], onDelete: SetNull)
+  licenses          SpotPlayerLicense[]
+
+  @@index([userId, status, expiresAt])
+  @@index([packageId, status])
+  @@map("enrollments")
+}
+
+model SpotPlayerLicense {
+  id                String       @id @default(uuid())
+  enrollmentId      String       @map("enrollment_id")
+  scopeType         String       @map("scope_type")
+  scopedEntityId    String?      @map("scoped_entity_id")
+  providerLicenseId String?      @unique @map("provider_license_id")
+  status            String       @default("NOT_REQUESTED")
+  issuedAt          DateTime?    @map("issued_at")
+  expiresAt         DateTime?    @map("expires_at")
+  revokedAt         DateTime?    @map("revoked_at")
+  lastErrorCode     String?      @map("last_error_code")
+  createdAt         DateTime     @default(now()) @map("created_at")
+  updatedAt         DateTime     @updatedAt @map("updated_at")
+  enrollment        Enrollment   @relation(fields: [enrollmentId], references: [id], onDelete: Restrict)
+  jobs              LicenseJob[]
+
+  @@map("spotplayer_licenses")
+}
+
+model LicenseJob {
+  id            String            @id @default(uuid())
+  licenseId     String            @map("license_id")
+  operation     String
+  status        String            @default("QUEUED")
+  attemptCount  Int               @default(0) @map("attempt_count")
+  maxAttempts   Int               @default(8) @map("max_attempts")
+  nextAttemptAt DateTime          @default(now()) @map("next_attempt_at")
+  lockedAt      DateTime?         @map("locked_at")
+  lockedBy      String?           @map("locked_by")
+  lastErrorCode String?           @map("last_error_code")
+  createdAt     DateTime          @default(now()) @map("created_at")
+  updatedAt     DateTime          @updatedAt @map("updated_at")
+  license       SpotPlayerLicense @relation(fields: [licenseId], references: [id], onDelete: Restrict)
+
+  @@index([status, nextAttemptAt])
+  @@map("license_jobs")
+}
+
+model LessonProgress {
+  userId          String    @map("user_id")
+  lessonId        String    @map("lesson_id")
+  positionSeconds Int       @default(0) @map("position_seconds")
+  completedAt     DateTime? @map("completed_at")
+  lastViewedAt    DateTime  @default(now()) @map("last_viewed_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  user            User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  lesson          Lesson    @relation(fields: [lessonId], references: [id], onDelete: Restrict)
+
+  @@id([userId, lessonId])
+  @@map("lesson_progress")
+}
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  actorUserId String?  @map("actor_user_id")
+  actorType   String   @map("actor_type")
+  action      String
+  resourceType String  @map("resource_type")
+  resourceId  String?  @map("resource_id")
+  outcome     String
+  requestId   String   @map("request_id")
+  ipSummary   String?  @map("ip_summary")
+  changesJson String?  @map("changes_json")
+  createdAt   DateTime @default(now()) @map("created_at")
+  actor       User?    @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([resourceType, resourceId, createdAt])
+  @@index([actorUserId, createdAt])
+  @@map("audit_logs")
+}
+
+model SystemSetting {
+  key          String                     @id
+  valueType    String                     @map("value_type")
+  valueJson    String                     @map("value_json")
+  isPublic     Boolean                    @default(false) @map("is_public")
+  createdAt    DateTime                   @default(now()) @map("created_at")
+  updatedAt    DateTime                   @updatedAt @map("updated_at")
+  translations SystemSettingTranslation[]
+
+  @@map("system_settings")
+}
+
+model SystemSettingTranslation {
+  settingKey  String        @map("setting_key")
+  localeCode  String        @map("locale_code")
+  valueJson   String        @map("value_json")
+  setting     SystemSetting @relation(fields: [settingKey], references: [key], onDelete: Cascade)
+  locale      Locale        @relation(fields: [localeCode], references: [code], onDelete: Restrict)
+
+  @@id([settingKey, localeCode])
+  @@map("system_setting_translations")
+}

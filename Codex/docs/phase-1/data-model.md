@@ -5,11 +5,15 @@
 ```mermaid
 erDiagram
     USER ||--o{ SESSION : has
+    USER ||--o{ PASSWORD_RECOVERY_TOKEN : requests
     USER ||--o{ USER_ROLE : assigned
     ROLE ||--o{ USER_ROLE : contains
     ROLE ||--o{ ROLE_PERMISSION : grants
     PERMISSION ||--o{ ROLE_PERMISSION : included
     USER ||--o{ SECURITY_EVENT : generates
+    LOCALE ||--o{ PACKAGE_TRANSLATION : identifies
+    LOCALE ||--o{ COURSE_TRANSLATION : identifies
+    LOCALE ||--o{ LESSON_TRANSLATION : identifies
 
     PACKAGE ||--o{ PACKAGE_TRANSLATION : translated
     PACKAGE ||--o{ PACKAGE_COURSE : contains
@@ -65,6 +69,10 @@ Fields: `id`, `user_id`, `token_hash`, `device_label`, `ip_hash_or_truncated`, `
 
 Only a hash of the opaque session token is stored. Index active-session lookup by `token_hash`; index user session lists by `(user_id, revoked_at, expires_at)`.
 
+### `password_recovery_tokens`
+
+Fields: `id`, `user_id`, `token_hash`, `requested_at`, `expires_at`, `used_at`, `invalidated_at`, and a redacted request-context summary. Tokens are random, single-use, short-lived, and stored only as hashes. Creating a replacement token or changing the password invalidates prior active tokens according to the Auth policy.
+
 ### RBAC tables
 
 - `roles(id, code, name, is_system, created_at, updated_at)`
@@ -75,6 +83,10 @@ Only a hash of the opaque session token is stored. Index active-session lookup b
 Unique constraints cover role codes, permission codes, `(user_id, role_id)`, and `(role_id, permission_id)`.
 
 ## Catalog and translations
+
+### `locales`
+
+Fields: `code`, `display_name`, `native_name`, `direction`, `is_enabled`, `is_default`, `sort_order`, and timestamps. `code` is a canonical BCP 47 identifier. Application validation guarantees exactly one enabled default locale. Disabling a locale retains its translations.
 
 ### `packages`
 
@@ -159,7 +171,7 @@ No secret license material is exposed through administrative list APIs. User pla
 
 Fields: `id`, `license_id`, `operation`, `status`, `attempt_count`, `max_attempts`, `next_attempt_at`, `locked_at`, `locked_by`, `last_error_code`, timestamps.
 
-Unique active-job rules prevent duplicate concurrent issuance for the same license and operation. Workers use short database claims and never hold a transaction during a SpotPlayer HTTP request.
+Unique active-job rules prevent duplicate concurrent issuance for the same license and operation. Workers use short database leases and never hold a transaction during a SpotPlayer HTTP request. The initial issuance work record is created in the same transaction that verifies payment and creates the enrollment, preventing committed access from losing its follow-up work during a process crash.
 
 ### `lesson_progress`
 
@@ -194,6 +206,9 @@ Typed non-secret values use `key`, `value_type`, `value_json`, `is_public`, and 
 | --- | --- |
 | Login by normalized email | unique `users(email_normalized)` |
 | Active session lookup | unique `sessions(token_hash)` |
+| Recovery-token lookup | unique `password_recovery_tokens(token_hash)` |
+| Expired recovery-token cleanup | `password_recovery_tokens(expires_at, used_at)` |
+| Enabled locale ordering | `locales(is_enabled, sort_order)` |
 | Published packages by time | `packages(status, published_at)` |
 | Package translation lookup | unique `package_translations(package_id, locale)` |
 | Lessons in course order | unique `lessons(course_id, sort_order)` |

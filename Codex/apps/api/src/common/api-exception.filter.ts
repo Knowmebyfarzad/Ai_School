@@ -1,0 +1,17 @@
+import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus } from "@nestjs/common";
+import type { Response } from "express";
+
+@Catch()
+export class ApiExceptionFilter implements ExceptionFilter {
+  catch(error: unknown, host: ArgumentsHost) {
+    const response = host.switchToHttp().getResponse<Response>();
+    const status = error instanceof HttpException ? error.getStatus() : HttpStatus.INTERNAL_SERVER_ERROR;
+    const payload = error instanceof HttpException ? error.getResponse() : undefined;
+    const message = typeof payload === "string" ? payload : "The request could not be completed.";
+    const code = error instanceof HttpException ? `HTTP_${status}` : "INTERNAL_ERROR";
+    response.status(status).json({
+      error: { code, message },
+      meta: { requestId: response.locals.requestId },
+    });
+  }
+}

@@ -141,7 +141,7 @@ sequenceDiagram
     S-->>E: Issued or retryable failure
 ```
 
-The callback is a signal, not proof of payment. Only server-to-server verification can produce `VERIFIED`. The payment update, order transition to `PAID`, and enrollment creation occur in one database transaction. License issuance occurs after that transaction and cannot change the payment outcome.
+The callback is a signal, not proof of payment. Only server-to-server verification can produce `VERIFIED`. The payment update, order transition to `PAID`, enrollment creation, and durable license-work record occur in one database transaction. License issuance calls SpotPlayer only after that transaction commits and cannot change the payment outcome. A recovery worker can safely discover committed but unfinished work after a restart.
 
 ### Learning access
 
@@ -166,6 +166,8 @@ The callback is a signal, not proof of payment. Only server-to-server verificati
 | `REFUNDED` | Verified payment later refunded through an auditable process | Terminal |
 
 Administrators cannot directly set `PAID`. That transition is owned exclusively by payment verification.
+
+A refund changes financial state but does not implicitly erase enrollment history. Whether access remains active, expires, or is revoked is a separate product policy and an explicit, audited enrollment transition.
 
 ### Payment attempt
 
@@ -232,6 +234,7 @@ An enrollment has a unique grant source so reprocessing a payment cannot duplica
 - Logs: structured and correlated; redact cookies, authorization headers, tokens, credentials, full provider payloads, and sensitive personal data.
 - Authorization: default deny; check permissions in backend guards/policies regardless of UI visibility.
 - Backups: SQLite-consistent backup procedure, encrypted off-host copy where available, retention policy, and regular restore tests.
+- Recovery tokens: random single-use values, stored only as hashes, short-lived, rate-limited, and invalidated after use or password change.
 
 ## Audit policy
 
@@ -274,6 +277,7 @@ Exact durations remain configuration and legal-policy decisions; implementation 
 - Run migrations as a controlled deployment step before starting the application.
 - Health checks distinguish process liveness from database/external-service readiness.
 - External failures use bounded retries with exponential backoff and jitter; permanent errors require operator review.
+- Durable work records use leases and retry timestamps so a process crash cannot lose payment follow-up or create concurrent duplicate provider calls.
 
 ## Administration ownership by phase
 
