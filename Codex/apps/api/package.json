@@ -15,7 +15,7 @@
     "start": "node dist/main.js",
     "start:dev": "nest start --watch",
     "typecheck": "npm run db:generate && tsc --noEmit",
-    "test": "tsx --test test/**/*.test.ts"
+    "test": "npm run db:generate && tsx --test test/**/*.test.ts"
   },
   "dependencies": {
     "@nestjs/common": "11.2.12",

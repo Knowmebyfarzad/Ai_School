@@ -10,7 +10,7 @@ WORKDIR /workspace
 COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/package.json
 COPY apps/web/package.json apps/web/package.json
-RUN npm ci --omit=dev
+RUN npm ci --omit=dev --omit=optional
 
 FROM dependencies AS build
 COPY tsconfig.base.json ./
