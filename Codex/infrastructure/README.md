@@ -2,7 +2,7 @@
 
 ## Local production-shaped run
 
-1. Copy `.env.example` to `.env` and review non-secret settings.
+1. Copy `.env.example` to `.env`, generate distinct values for `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` with a cryptographically secure generator, and set the production `APP_ORIGIN` to the HTTPS deployment origin.
 2. Run `docker compose up --build`.
 3. Open `http://localhost:8080`.
 4. Check `http://localhost:8080/health/live`.

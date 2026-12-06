@@ -112,9 +112,9 @@ Modules communicate through application services and explicit domain events insi
 
 1. Validate input independently on client and server.
 2. Normalize the login identifier and enforce uniqueness.
-3. Hash passwords using Argon2id with parameters stored in configuration.
-4. Create an opaque server-side session and send only a secure cookie.
-5. Rotate or revoke sessions on sensitive account changes.
+3. Hash passwords using PBKDF2-HMAC-SHA256 with 600,000 iterations, unique cryptographically secure salts, and constant-time verification; reject records from retired password algorithms rather than silently maintaining a second password algorithm.
+4. Issue a short-lived HS256 access JWT in the response and a rotated refresh JWT in an HttpOnly, Secure, SameSite cookie.
+5. Validate issuer, audience, type, signature, time claims, session state, and current user status on every request; revoke the database-backed refresh session on logout or replay.
 6. Record important security events without storing passwords or tokens.
 
 ### Purchase and access issuance
@@ -223,8 +223,9 @@ An enrollment has a unique grant source so reprocessing a payment cannot duplica
 
 ## Security baseline
 
-- Passwords: Argon2id; never logged or reversibly encrypted.
-- Sessions: opaque random identifiers, server-side hashes, rotation, expiration, revocation, secure `HttpOnly` cookies, and `SameSite` chosen from the deployment flow.
+- Passwords: PBKDF2-HMAC-SHA256 with 600,000 iterations, 32-byte CSPRNG salts, and 32-byte derived keys; never logged or reversibly encrypted.
+- Tokens: HS256 access and refresh JWTs use separate environment-managed secrets, short access expiry, issuer/audience/type validation, refresh rotation, replay detection, database-backed revocation, and no refresh token in JSON responses.
+- Browser token transport: the access JWT is held by the client runtime and sent as a Bearer token; the refresh JWT is an HttpOnly cookie protected by a SameSite policy and a double-submit CSRF token.
 - CSRF: origin validation plus CSRF tokens for state-changing cookie-authenticated requests where SameSite alone is insufficient.
 - XSS: React escaping, sanitized rich text if introduced, strict Content Security Policy, and no secret-bearing browser storage.
 - SQL injection: Prisma parameterization; no unreviewed raw SQL.
@@ -235,6 +236,11 @@ An enrollment has a unique grant source so reprocessing a payment cannot duplica
 - Authorization: default deny; check permissions in backend guards/policies regardless of UI visibility.
 - Backups: SQLite-consistent backup procedure, encrypted off-host copy where available, retention policy, and regular restore tests.
 - Recovery tokens: random single-use values, stored only as hashes, short-lived, rate-limited, and invalidated after use or password change.
+- Integrity: SHA-256 digests are used for refresh-token lookup digests and media checksum verification; SHA-256 is not used as a password hash.
+
+## OWASP Top 10:2025 implementation gate
+
+The current security baseline follows the OWASP Top 10:2025 categories: default-deny backend authorization and RBAC, production secret/configuration validation, pinned/offline-verified dependencies, PBKDF2-HMAC-SHA256 and HS256 key separation, Prisma parameterization, explicit CSRF and token validation, threat-modelled workflows, migration and checksum verification, structured security events, and safe exception handling. Every later phase must map new trust boundaries and sensitive operations to this gate before release.
 
 ## Audit policy
 

@@ -27,6 +27,18 @@ services:
       DATABASE_URL: file:/app/data/ai-school.db
       MEDIA_ROOT: /app/media
       BACKUP_ROOT: /app/backups
+      APP_ORIGIN: ${APP_ORIGIN:?Set APP_ORIGIN in the deployment environment}
+      REFRESH_COOKIE_NAME: ${REFRESH_COOKIE_NAME:-ai_school_refresh}
+      CSRF_COOKIE_NAME: ${CSRF_COOKIE_NAME:-ai_school_csrf}
+      ACCESS_TOKEN_TTL_SECONDS: ${ACCESS_TOKEN_TTL_SECONDS:-900}
+      REFRESH_TOKEN_TTL_SECONDS: ${REFRESH_TOKEN_TTL_SECONDS:-2592000}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Set JWT_ACCESS_SECRET in the deployment environment}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?Set JWT_REFRESH_SECRET in the deployment environment}
+      JWT_ISSUER: ${JWT_ISSUER:-ai-school-api}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-ai-school-web}
+      JWT_CLOCK_SKEW_SECONDS: ${JWT_CLOCK_SKEW_SECONDS:-5}
+      SESSION_SECURE: ${SESSION_SECURE:-true}
+      SESSION_SAME_SITE: ${SESSION_SAME_SITE:-lax}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       TRUST_PROXY: 1
     expose: ["4000"]

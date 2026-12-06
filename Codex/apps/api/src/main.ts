@@ -6,6 +6,7 @@ import { loadEnvironment } from "./config/environment.js";
 import { requestContext } from "./common/request-context.middleware.js";
 import { ApiExceptionFilter } from "./common/api-exception.filter.js";
 import { ApiResponseInterceptor } from "./common/api-response.interceptor.js";
+import type { NextFunction, Request, Response } from "express";
 
 async function bootstrap() {
   const env = loadEnvironment();
@@ -14,6 +15,16 @@ async function bootstrap() {
   });
   app.setGlobalPrefix("api");
   app.use(requestContext);
+  app.use((_request: Request, response: Response, next: NextFunction) => {
+    response.setHeader("X-Content-Type-Options", "nosniff");
+    response.setHeader("X-Frame-Options", "DENY");
+    response.setHeader("Referrer-Policy", "no-referrer");
+    response.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+    response.setHeader("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
+    if (env.nodeEnv === "production") response.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+    if (_request.path.startsWith("/api/v1/auth")) response.setHeader("Cache-Control", "no-store");
+    next();
+  });
   app.useGlobalFilters(new ApiExceptionFilter());
   app.useGlobalInterceptors(new ApiResponseInterceptor());
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: "1" });

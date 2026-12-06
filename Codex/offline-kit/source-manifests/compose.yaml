@@ -1,0 +1,85 @@
+services:
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+      NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-/api/v1}
+    expose: ["3000"]
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/tmp"]
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: runtime
+    environment:
+      NODE_ENV: production
+      API_PORT: 4000
+      DATABASE_URL: file:/app/data/ai-school.db
+      MEDIA_ROOT: /app/media
+      BACKUP_ROOT: /app/backups
+      APP_ORIGIN: ${APP_ORIGIN:?Set APP_ORIGIN in the deployment environment}
+      REFRESH_COOKIE_NAME: ${REFRESH_COOKIE_NAME:-ai_school_refresh}
+      CSRF_COOKIE_NAME: ${CSRF_COOKIE_NAME:-ai_school_csrf}
+      ACCESS_TOKEN_TTL_SECONDS: ${ACCESS_TOKEN_TTL_SECONDS:-900}
+      REFRESH_TOKEN_TTL_SECONDS: ${REFRESH_TOKEN_TTL_SECONDS:-2592000}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Set JWT_ACCESS_SECRET in the deployment environment}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?Set JWT_REFRESH_SECRET in the deployment environment}
+      JWT_ISSUER: ${JWT_ISSUER:-ai-school-api}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-ai-school-web}
+      JWT_CLOCK_SKEW_SECONDS: ${JWT_CLOCK_SKEW_SECONDS:-5}
+      SESSION_SECURE: ${SESSION_SECURE:-true}
+      SESSION_SAME_SITE: ${SESSION_SAME_SITE:-lax}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      TRUST_PROXY: 1
+    expose: ["4000"]
+    volumes:
+      - sqlite_data:/app/data
+      - media_data:/app/media
+      - backup_data:/app/backups
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4000/api/v1/health/live"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  migrate:
+    profiles: ["tools"]
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: migration
+    environment:
+      DATABASE_URL: file:/app/data/ai-school.db
+    volumes:
+      - sqlite_data:/app/data
+    restart: "no"
+
+  nginx:
+    image: nginx:1.28-alpine
+    ports:
+      - "${HTTP_PORT:-8080}:80"
+    volumes:
+      - ./infrastructure/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      web:
+        condition: service_started
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  sqlite_data:
+  media_data:
+  backup_data:

@@ -65,9 +65,9 @@ Invariants:
 
 ### `sessions`
 
-Fields: `id`, `user_id`, `token_hash`, `device_label`, `ip_hash_or_truncated`, `user_agent_summary`, `created_at`, `last_seen_at`, `expires_at`, `revoked_at`, `revoke_reason`.
+Fields: `id`, `user_id`, `refresh_token_hash` (SHA-256 digest of the current refresh JWT), `refresh_jti`, `device_label`, `ip_hash_or_truncated`, `user_agent_summary`, `created_at`, `last_seen_at`, `expires_at`, `revoked_at`, `revoke_reason`.
 
-Only a hash of the opaque session token is stored. Index active-session lookup by `token_hash`; index user session lists by `(user_id, revoked_at, expires_at)`.
+Only a SHA-256 digest of the current refresh JWT and its unique `jti` are stored. Refresh rotation replaces both values atomically; presenting a previous refresh token revokes the session as replay. Index active-session lookup by the mapped `token_hash` and `refresh_jti`; index user session lists by `(user_id, revoked_at, expires_at)`.
 
 ### `password_recovery_tokens`
 
@@ -205,7 +205,7 @@ Typed non-secret values use `key`, `value_type`, `value_json`, `is_public`, and 
 | Query | Index |
 | --- | --- |
 | Login by normalized email | unique `users(email_normalized)` |
-| Active session lookup | unique `sessions(token_hash)` |
+| Active refresh-session lookup | unique `sessions(token_hash)` and `sessions(refresh_jti)` |
 | Recovery-token lookup | unique `password_recovery_tokens(token_hash)` |
 | Expired recovery-token cleanup | `password_recovery_tokens(expires_at, used_at)` |
 | Enabled locale ordering | `locales(is_enabled, sort_order)` |

@@ -44,7 +44,7 @@ Refunded financial state no longer implies an unstated enrollment outcome. Acces
 - The application is a modular monolith, not microservices.
 - Package is the commercial purchase unit.
 - Course reuse across packages is permitted by the conceptual model.
-- Server-side sessions are preferred over self-contained browser authorization tokens.
+- Short-lived access JWTs are paired with database-backed, rotated refresh sessions so bearer validation stays fast while revocation and replay detection remain authoritative on the server.
 - UUIDs are used for internal/public resource identity; human-facing orders also receive a separate order number.
 - Persian and English are the only safe initial scaffolding locales until the conflicting eight-language lists are resolved.
 - Redis is not introduced without demonstrated operational need.

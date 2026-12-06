@@ -1,0 +1,74 @@
+import { IsEmail, IsIn, IsOptional, IsString, MaxLength, MinLength } from "class-validator";
+
+export class RegisterDto {
+  @IsEmail()
+  @MaxLength(320)
+  email!: string;
+
+  @IsString()
+  @MinLength(12)
+  @MaxLength(128)
+  password!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  displayName?: string;
+}
+
+export class LoginDto {
+  @IsEmail()
+  @MaxLength(320)
+  email!: string;
+
+  @IsString()
+  @MinLength(1)
+  @MaxLength(128)
+  password!: string;
+}
+
+export class EmailTokenDto {
+  @IsString()
+  @MinLength(32)
+  @MaxLength(200)
+  token!: string;
+}
+
+export class ResendVerificationDto {
+  @IsEmail()
+  @MaxLength(320)
+  email!: string;
+}
+
+export class PasswordResetRequestDto extends ResendVerificationDto {}
+
+export class PasswordResetDto extends EmailTokenDto {
+  @IsString()
+  @MinLength(12)
+  @MaxLength(128)
+  newPassword!: string;
+}
+
+export class ChangePasswordDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(128)
+  currentPassword!: string;
+
+  @IsString()
+  @MinLength(12)
+  @MaxLength(128)
+  newPassword!: string;
+}
+
+export class StatusUpdateDto {
+  @IsIn(["ACTIVE", "DISABLED"])
+  status!: "ACTIVE" | "DISABLED";
+}
+
+export class RoleDto {
+  @IsString()
+  @MinLength(2)
+  @MaxLength(80)
+  roleCode!: string;
+}

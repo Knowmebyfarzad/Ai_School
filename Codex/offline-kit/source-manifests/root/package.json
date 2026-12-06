@@ -1,0 +1,24 @@
+{
+  "name": "ai-school",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev -w @ai-school/web",
+    "dev:api": "npm run start:dev -w @ai-school/api",
+    "build": "npm run build -w @ai-school/api && npm run build -w @ai-school/web",
+    "typecheck": "npm run typecheck -w @ai-school/api && npm run typecheck -w @ai-school/web",
+    "test": "npm run test -w @ai-school/api && npm run test -w @ai-school/web"
+  },
+  "allowScripts": {
+    "prisma@7.10.1": true,
+    "better-sqlite3@12.11.1": true,
+    "@prisma/engines@7.10.1": true,
+    "esbuild@0.28.2": true
+  }
+}

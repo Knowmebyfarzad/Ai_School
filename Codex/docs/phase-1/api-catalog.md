@@ -15,8 +15,9 @@ All routes are relative to `/api/v1`. This is a boundary catalog, not a promise 
 | Method | Route | Purpose | Access |
 | --- | --- | --- | --- |
 | POST | `/auth/register` | Register account | Public, rate-limited |
-| POST | `/auth/login` | Create session | Public, rate-limited |
-| POST | `/auth/logout` | Revoke current session | User |
+| POST | `/auth/login` | Issue short-lived access JWT and rotated refresh JWT cookie | Public, rate-limited |
+| POST | `/auth/refresh` | Validate and rotate refresh JWT; issue a new access JWT | Refresh cookie + CSRF header |
+| POST | `/auth/logout` | Revoke current JWT session and clear refresh cookie | User bearer token |
 | POST | `/auth/password/forgot` | Start recovery without account enumeration | Public, rate-limited |
 | POST | `/auth/password/reset` | Complete recovery | Recovery token |
 | POST | `/auth/password/change` | Change authenticated password and rotate sessions | User |
@@ -58,6 +59,8 @@ Catalog responses include `requestedLocale`, `resolvedLocale`, and `usedFallback
 | POST | `/payments/providers/:provider/webhook` | Record signed provider event if supported | Provider, signature-validated |
 
 The final HTTP method and fields are determined solely from the selected provider's official documentation. No generic callback contract should be mistaken for a provider implementation.
+
+Authentication responses never include the refresh token. Protected API calls send `Authorization: Bearer <accessToken>`. The refresh endpoint requires the `HttpOnly` refresh cookie plus the matching non-HttpOnly CSRF cookie/header pair; refresh-token reuse revokes the entire session.
 
 ## User learning
 

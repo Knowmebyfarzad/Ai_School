@@ -1,43 +1,34 @@
 # Phase 5 Authentication, Users, and Access Control
 
-Status: ready to start — implementation not started
+Status: complete — authentication, recovery, sessions, RBAC, and administrative controls implemented and tested.
 
-## Approved foundation
+## Delivered
 
-- server-side opaque sessions stored only as token hashes
-- secure `HttpOnly` cookies with production `Secure` and an explicitly selected `SameSite` policy
-- Argon2id password hashing with parameters benchmarked on the deployment host
-- RBAC through the existing roles, permissions, user-role, and role-permission tables
-- security events for authentication activity and audit logs for administrative mutations
-- existing request IDs attached to security-sensitive operations
+- PBKDF2-HMAC-SHA256 password hashing with 600,000 iterations, unique 32-byte CSPRNG salts, fixed 32-byte derived keys, and constant-time verification.
+- Registration with normalized email identities and one-time email-verification tokens stored only as SHA-256 digests.
+- Login, logout, short-lived access JWTs, rotated HttpOnly refresh JWT cookies, database session binding, replay detection, revocation, and disabled/unverified-account rejection.
+- Double-submit CSRF and origin validation for refresh, secure cookie policy, generic recovery responses, and process-local authentication rate limits.
+- Password recovery/reset and authenticated password change, revoking affected sessions and invalidating outstanding recovery tokens.
+- Own-session listing/revocation and administrative session/device listing/revocation.
+- Database-backed RBAC decorators/guards, seeded system roles and permissions, protected administrative user and catalog routes, status management, role assignment/removal, and security-event history.
+- Administrative user APIs for listing, searching, viewing, disabling/reactivating, role assignment, session control, and security history.
+- Connected administration workspace at `/[locale]/admin` with administrator login, user status controls, and protected API access. Access tokens remain in memory; refresh credentials stay in HttpOnly cookies.
+- Connected user authentication workspace at `/[locale]/auth` with sign-in, registration, verification-token, recovery, and password-reset flows.
 
-## Implementation order
+## Provider boundary
 
-1. Add Auth and Users modules, DTO validation, password hashing, normalized email handling, and safe public user responses.
-2. Implement registration, login, logout, session lookup, rotation, expiration, and revocation.
-3. Add authentication guards, permission decorators/guards, initial system roles, and permission seeds.
-4. Protect all administration APIs and the Next.js administration route boundary.
-5. Implement password change and single-use recovery flows without exposing whether an account exists.
-6. Add rate limiting, CSRF controls, secure cookie policy, and security-event recording.
-7. Add user/admin session views, device labels, revocation, account blocking/reactivation, and login history.
-8. Add API, integration, and browser-level authorization tests, including proof that regular users cannot access administration resources.
+Verification and recovery tokens are generated, hashed, expired, consumed once, and never returned by HTTP controllers. An SMTP/email delivery adapter is intentionally still a deployment integration; local tests retrieve tokens from the service boundary.
 
-## Required acceptance tests
+## Configuration and key management
 
-- duplicate/variant email registration cannot create two identities
-- password hashes and raw session/recovery tokens never appear in responses or logs
-- logout, password changes, account blocking, and manual revocation invalidate the required sessions
-- expired, revoked, or unknown sessions are rejected
-- CSRF and rate limits protect sensitive cookie-authenticated operations
-- every admin endpoint enforces a granular permission
-- role changes and account-status changes create an audit record
-- security history is visible only within the caller's authorization scope
+Production injects distinct `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` values of at least 32 characters through the deployment secret store. Development/test processes generate ephemeral secrets when variables are absent, so local tokens are invalidated on restart. The seed command accepts optional `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` values for the first administrator and never stores those credentials in source control.
 
-## Decisions to finalize during implementation
+## Acceptance evidence
 
-- exact session lifetime and idle timeout
-- whether login rotates an existing trusted-device session or always creates a new one
-- email delivery provider for verification and recovery messages
-- production cookie domain and HTTPS deployment hostname
+- API tests cover PBKDF2, verification, JWT rotation/replay, recovery, password/session revocation, migration integrity, catalog publishing/fallback, and media validation.
+- Runtime smoke test: health/readiness endpoints return 200; seeded administrator login succeeds; protected user/catalog routes return 200 with the administrator token and 401 without authentication.
+- The development database has all three migrations deployed, SQLite integrity is `ok`, foreign keys are enabled, and WAL mode is active.
 
-These decisions change policy or deployment configuration, not the Phase 4 database architecture.
+## Handoff to Phase 6
+
+Every authenticated endpoint uses `JwtAuthGuard`; administrative endpoints additionally use `PermissionsGuard` with granular permission metadata. Resource ownership, content state transitions, and audit records remain separate policy checks. Phase 6 adds catalog/media operations under the existing `catalog.read`, `catalog.write`, and `catalog.publish` permissions.

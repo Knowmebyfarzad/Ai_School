@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { after, before, test } from "node:test";
 import Database from "better-sqlite3";
+import { applyMigrations } from "./migration-helper.js";
 
 let directory: string;
 let database: Database.Database;
@@ -13,7 +13,7 @@ before(async () => {
   directory = await mkdtemp(join(tmpdir(), "ai-school-db-"));
   database = new Database(join(directory, "test.db"));
   database.pragma("foreign_keys = ON");
-  database.exec(readFileSync(new URL("../prisma/migrations/20261201214342_phase_4_initial/migration.sql", import.meta.url), "utf8"));
+  applyMigrations(database);
 });
 
 after(async () => {

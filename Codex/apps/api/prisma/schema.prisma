@@ -22,6 +22,7 @@ model User {
   preferredLocale       Locale?                 @relation(fields: [preferredLocaleCode], references: [code], onDelete: SetNull)
   sessions              Session[]
   recoveryTokens        PasswordRecoveryToken[]
+  verificationTokens    EmailVerificationToken[]
   userRoles             UserRole[]              @relation("UserRoles")
   assignedRoles         UserRole[]              @relation("AssignedRoles")
   securityEvents        SecurityEvent[]
@@ -40,7 +41,8 @@ model User {
 model Session {
   id              String    @id @default(uuid())
   userId          String    @map("user_id")
-  tokenHash       String    @unique @map("token_hash")
+  refreshTokenHash String    @unique @map("token_hash")
+  refreshJti      String?   @unique @map("refresh_jti")
   deviceLabel     String?   @map("device_label")
   ipSummary       String?   @map("ip_summary")
   userAgentSummary String?  @map("user_agent_summary")
@@ -68,6 +70,21 @@ model PasswordRecoveryToken {
 
   @@index([expiresAt, usedAt])
   @@map("password_recovery_tokens")
+}
+
+model EmailVerificationToken {
+  id             String   @id @default(uuid())
+  userId         String   @map("user_id")
+  tokenHash      String   @unique @map("token_hash")
+  requestedAt    DateTime @default(now()) @map("requested_at")
+  expiresAt      DateTime @map("expires_at")
+  usedAt         DateTime? @map("used_at")
+  invalidatedAt  DateTime? @map("invalidated_at")
+  contextSummary String?  @map("context_summary")
+  user           User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, expiresAt, usedAt])
+  @@map("email_verification_tokens")
 }
 
 model Role {

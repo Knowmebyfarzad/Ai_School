@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -7,6 +6,7 @@ import { after, before, test } from "node:test";
 import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
 import Database from "better-sqlite3";
 import { PrismaClient } from "../src/generated/prisma/client.js";
+import { applyMigrations } from "./migration-helper.js";
 
 let directory: string;
 let client: PrismaClient;
@@ -16,7 +16,7 @@ before(async () => {
   const databasePath = join(directory, "test.db");
   const database = new Database(databasePath);
   database.pragma("foreign_keys = ON");
-  database.exec(readFileSync(new URL("../prisma/migrations/20261201214342_phase_4_initial/migration.sql", import.meta.url), "utf8"));
+  applyMigrations(database);
   database.close();
 
   client = new PrismaClient({ adapter: new PrismaBetterSqlite3({ url: `file:${databasePath}` }) });
