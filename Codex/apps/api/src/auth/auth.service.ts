@@ -301,6 +301,21 @@ export class AuthService {
     ]);
   }
 
+  async updateProfile(userId: string, input: { displayName?: string | null; preferredLocaleCode?: string | null }, requestId: string) {
+    const user = await this.database.user.findUnique({ where: { id: userId }, select: { id: true } });
+    if (!user) throw new NotFoundException("User not found.");
+    const preferredLocaleCode = input.preferredLocaleCode === undefined ? undefined : input.preferredLocaleCode?.trim().toLocaleLowerCase("en-US") || null;
+    if (preferredLocaleCode) {
+      const locale = await this.database.locale.findFirst({ where: { code: preferredLocaleCode, isEnabled: true }, select: { code: true } });
+      if (!locale) throw new NotFoundException("The selected language is not available.");
+    }
+    await this.database.$transaction([
+      this.database.user.update({ where: { id: userId }, data: { ...(input.displayName === undefined ? {} : { displayName: input.displayName?.trim() || null }), ...(preferredLocaleCode === undefined ? {} : { preferredLocaleCode }) } }),
+      this.database.securityEvent.create({ data: { userId, eventType: "PROFILE_UPDATED", outcome: "SUCCESS", requestId, detailJson: JSON.stringify({ displayNameChanged: input.displayName !== undefined, preferredLocaleChanged: preferredLocaleCode !== undefined }) } }),
+    ]);
+    return this.getUser(userId);
+  }
+
   private sessionView(session: any) {
     return {
       id: session.id,

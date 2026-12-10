@@ -517,6 +517,7 @@ model SpotPlayerLicense {
   enrollment        Enrollment   @relation(fields: [enrollmentId], references: [id], onDelete: Restrict)
   jobs              LicenseJob[]
 
+  @@unique([enrollmentId, scopeType, scopedEntityId])
   @@map("spotplayer_licenses")
 }
 

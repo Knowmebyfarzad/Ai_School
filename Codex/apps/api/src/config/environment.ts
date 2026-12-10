@@ -23,6 +23,13 @@ export type AppEnvironment = {
   sessionSameSite: "lax" | "strict" | "none";
   mediaMaxBytes: number;
   mediaAllowedMimeTypes: string[];
+  paymentProviderCode: string;
+  paymentCallbackBaseUrl: string;
+  paymentSigningSecret: string;
+  spotPlayerProviderCode: string;
+  spotPlayerApiBaseUrl: string;
+  spotPlayerApiKey: string;
+  spotPlayerWebhookSecret: string;
 };
 
 const developmentSecrets = new Map<string, string>();
@@ -80,6 +87,13 @@ export const loadEnvironment = (env: NodeJS.ProcessEnv = process.env): AppEnviro
   if (!(sessionSameSite === "lax" || sessionSameSite === "strict" || sessionSameSite === "none")) throw new Error("SESSION_SAME_SITE must be lax, strict, or none");
   if (sessionSameSite === "none" && !sessionSecure) throw new Error("SESSION_SECURE must be true when SESSION_SAME_SITE is none");
   const mediaAllowedMimeTypes = required(env, "MEDIA_ALLOWED_MIME_TYPES", "video/mp4,video/webm,audio/mpeg,audio/mp4,image/jpeg,image/png,image/webp,application/pdf").split(",").map((value) => value.trim()).filter(Boolean);
+  const paymentProviderCode = required(env, "PAYMENT_PROVIDER_CODE", "offline").trim().toLocaleLowerCase("en-US");
+  const paymentCallbackBaseUrl = required(env, "PAYMENT_CALLBACK_BASE_URL", `${appOrigin}/api/v1/payments`);
+  const paymentSigningSecret = secret(env, "PAYMENT_SIGNING_SECRET", nodeEnv as AppEnvironment["nodeEnv"]);
+  const spotPlayerProviderCode = required(env, "SPOTPLAYER_PROVIDER_CODE", "offline").trim().toLocaleLowerCase("en-US");
+  const spotPlayerApiBaseUrl = (env.SPOTPLAYER_API_BASE_URL ?? "").trim();
+  const spotPlayerApiKey = spotPlayerProviderCode === "offline" ? "" : secret(env, "SPOTPLAYER_API_KEY", nodeEnv as AppEnvironment["nodeEnv"]);
+  const spotPlayerWebhookSecret = spotPlayerProviderCode === "offline" ? "" : secret(env, "SPOTPLAYER_WEBHOOK_SECRET", nodeEnv as AppEnvironment["nodeEnv"]);
   return {
     nodeEnv: nodeEnv as AppEnvironment["nodeEnv"],
     port: integer(required(env, "API_PORT", "4000"), "API_PORT"),
@@ -103,5 +117,12 @@ export const loadEnvironment = (env: NodeJS.ProcessEnv = process.env): AppEnviro
     sessionSameSite,
     mediaMaxBytes: integer(required(env, "MEDIA_MAX_BYTES", "524288000"), "MEDIA_MAX_BYTES"),
     mediaAllowedMimeTypes,
+    paymentProviderCode,
+    paymentCallbackBaseUrl,
+    paymentSigningSecret,
+    spotPlayerProviderCode,
+    spotPlayerApiBaseUrl,
+    spotPlayerApiKey,
+    spotPlayerWebhookSecret,
   };
 };

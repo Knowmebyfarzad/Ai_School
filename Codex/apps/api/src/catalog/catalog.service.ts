@@ -230,6 +230,16 @@ export class CatalogService {
     return item;
   }
 
+  async setCategoryStatus(id: string, status: string, actorUserId: string, requestId: string) {
+    this.validateStatus(status);
+    const existing = await this.database.category.findUnique({ where: { id }, include: { translations: true } });
+    if (!existing) throw new NotFoundException("Category not found.");
+    if (status === "PUBLISHED" && !existing.translations.some((translation) => translation.localeCode === existing.baseLocale)) throw new BadRequestException("The base translation is required before publishing.");
+    const item = await this.database.category.update({ where: { id }, data: { status }, include: categoryInclude });
+    await this.audit(actorUserId, "CATEGORY_STATUS_CHANGED", "CATEGORY", id, requestId, { from: existing.status, to: status });
+    return item;
+  }
+
   async deleteCategory(id: string, actorUserId: string, requestId: string) {
     const existing = await this.database.category.findUnique({ where: { id }, include: { children: true, packages: true } });
     if (!existing) throw new NotFoundException("Category not found.");

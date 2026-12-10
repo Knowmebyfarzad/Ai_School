@@ -87,6 +87,10 @@ export class AdminCatalogController {
   @RequirePermissions("catalog.write")
   updateCategory(@Param("id") id: string, @Body() body: CategoryDto, @Req() request: Request, @Res({ passthrough: true }) response: Response) { return this.catalog.updateCategory(id, body, currentUser(request)!.id, response.locals.requestId); }
 
+  @Post("categories/:id/status")
+  @RequirePermissions("catalog.publish")
+  setCategoryStatus(@Param("id") id: string, @Body() body: StatusDto, @Req() request: Request, @Res({ passthrough: true }) response: Response) { return this.catalog.setCategoryStatus(id, body.status, currentUser(request)!.id, response.locals.requestId); }
+
   @Delete("categories/:id")
   @RequirePermissions("catalog.write")
   deleteCategory(@Param("id") id: string, @Req() request: Request, @Res({ passthrough: true }) response: Response) { return this.catalog.deleteCategory(id, currentUser(request)!.id, response.locals.requestId); }
@@ -110,12 +114,4 @@ export class AdminCatalogController {
     const item = await this.catalog.getMedia(id);
     response.sendFile(this.catalog.mediaPath(item.storageKey), { headers: { "Content-Type": item.mimeType, "Content-Disposition": `attachment; filename="${item.originalFilename.replace(/["\r\n]/g, "")}"` } });
   }
-}
-
-@Controller("catalog")
-export class PublicCatalogController {
-  constructor(private readonly catalog: CatalogService) {}
-
-  @Get("packages")
-  packages(@Query("locale") locale = "en") { return this.catalog.publicPackages(locale); }
 }

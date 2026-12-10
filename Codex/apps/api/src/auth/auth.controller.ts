@@ -1,7 +1,7 @@
-import { Body, Controller, Delete, Get, Param, Post, Req, Res, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Patch, Post, Req, Res, UseGuards } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { AuthService } from "./auth.service.js";
-import { ChangePasswordDto, EmailTokenDto, LoginDto, PasswordResetDto, PasswordResetRequestDto, RegisterDto, ResendVerificationDto } from "./auth.dto.js";
+import { ChangePasswordDto, EmailTokenDto, LoginDto, PasswordResetDto, PasswordResetRequestDto, RegisterDto, ResendVerificationDto, UpdateProfileDto } from "./auth.dto.js";
 import { AuthRateLimitGuard } from "./auth-rate-limit.guard.js";
 import { JwtAuthGuard, currentUser } from "./auth.guard.js";
 
@@ -74,6 +74,12 @@ export class AuthController {
   @Get("me")
   @UseGuards(JwtAuthGuard)
   me(@Req() request: Request) { return currentUser(request); }
+
+  @Patch("me")
+  @UseGuards(JwtAuthGuard)
+  updateProfile(@Body() body: UpdateProfileDto, @Req() request: Request, @Res({ passthrough: true }) response: Response) {
+    return this.auth.updateProfile(currentUser(request)!.id, body, response.locals.requestId);
+  }
 
   @Post("change-password")
   @UseGuards(JwtAuthGuard)
