@@ -40,6 +40,21 @@ export class ResendVerificationDto {
   email!: string;
 }
 
+export class CorrectPendingEmailDto {
+  @IsEmail()
+  @MaxLength(320)
+  currentEmail!: string;
+
+  @IsEmail()
+  @MaxLength(320)
+  newEmail!: string;
+
+  @IsString()
+  @MinLength(1)
+  @MaxLength(128)
+  password!: string;
+}
+
 export class PasswordResetRequestDto extends ResendVerificationDto {}
 
 export class PasswordResetDto extends EmailTokenDto {

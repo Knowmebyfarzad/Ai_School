@@ -133,10 +133,16 @@ export class SpotPlayerService {
   }
 
   async processNextJobs(limit = 10) {
+    await this.recoverStaleJobs();
     const jobs = await this.database.licenseJob.findMany({ where: { status: { in: ["QUEUED", "RETRY"] }, nextAttemptAt: { lte: new Date() } }, orderBy: [{ nextAttemptAt: "asc" }, { createdAt: "asc" }], take: Math.min(50, Math.max(1, limit)), select: { id: true } });
     const results = [];
     for (const job of jobs) results.push(await this.processJob(job.id));
     return { attempted: results.length, results };
+  }
+
+  async recoverStaleJobs(maxAgeMs = 5 * 60_000) {
+    const recovered = await this.database.licenseJob.updateMany({ where: { status: "RUNNING", lockedAt: { lt: new Date(Date.now() - maxAgeMs) } }, data: { status: "RETRY", nextAttemptAt: new Date(), lockedAt: null, lockedBy: null, lastErrorCode: "STALE_JOB_RECOVERED" } });
+    return { recovered: recovered.count };
   }
 
   private async licenseOrThrow(id: string) {
@@ -156,6 +162,17 @@ export class SpotPlayerService {
     const where = status ? { status } : {};
     const [licenses, total] = await Promise.all([
       this.database.spotPlayerLicense.findMany({ where, orderBy: { updatedAt: "desc" }, skip: (safePage - 1) * safePageSize, take: safePageSize, include: { enrollment: { include: { package: { select: { id: true, slug: true } }, user: { select: { id: true, emailDisplay: true, displayName: true } } } }, jobs: { orderBy: { createdAt: "desc" }, take: 1 } } }),
+      this.database.spotPlayerLicense.count({ where }),
+    ]);
+    return { items: licenses.map((license) => this.serializeLicense(license)), page: safePage, pageSize: safePageSize, total };
+  }
+
+  async listLicensesForUser(userId: string, page = 1, pageSize = 25) {
+    const safePage = Math.max(1, Math.floor(page));
+    const safePageSize = Math.min(100, Math.max(1, Math.floor(pageSize)));
+    const where = { enrollment: { userId } };
+    const [licenses, total] = await Promise.all([
+      this.database.spotPlayerLicense.findMany({ where, orderBy: { updatedAt: "desc" }, skip: (safePage - 1) * safePageSize, take: safePageSize, include: { enrollment: { include: { package: { select: { id: true, slug: true } } } }, jobs: { orderBy: { createdAt: "desc" }, take: 1 } } }),
       this.database.spotPlayerLicense.count({ where }),
     ]);
     return { items: licenses.map((license) => this.serializeLicense(license)), page: safePage, pageSize: safePageSize, total };

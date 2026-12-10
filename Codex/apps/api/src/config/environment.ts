@@ -19,6 +19,7 @@ export type AppEnvironment = {
   jwtAudience: string;
   jwtClockSkewSeconds: number;
   appOrigin: string;
+  notificationWebhookUrl: string;
   sessionSecure: boolean;
   sessionSameSite: "lax" | "strict" | "none";
   mediaMaxBytes: number;
@@ -113,6 +114,7 @@ export const loadEnvironment = (env: NodeJS.ProcessEnv = process.env): AppEnviro
     jwtAudience: required(env, "JWT_AUDIENCE", "ai-school-web"),
     jwtClockSkewSeconds: integer(required(env, "JWT_CLOCK_SKEW_SECONDS", "5"), "JWT_CLOCK_SKEW_SECONDS"),
     appOrigin,
+    notificationWebhookUrl: (env.NOTIFICATION_WEBHOOK_URL ?? "").trim(),
     sessionSecure,
     sessionSameSite,
     mediaMaxBytes: integer(required(env, "MEDIA_MAX_BYTES", "524288000"), "MEDIA_MAX_BYTES"),

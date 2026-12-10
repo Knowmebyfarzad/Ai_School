@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Req, Res, UseGuards } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { AuthService } from "./auth.service.js";
-import { ChangePasswordDto, EmailTokenDto, LoginDto, PasswordResetDto, PasswordResetRequestDto, RegisterDto, ResendVerificationDto, UpdateProfileDto } from "./auth.dto.js";
+import { ChangePasswordDto, CorrectPendingEmailDto, EmailTokenDto, LoginDto, PasswordResetDto, PasswordResetRequestDto, RegisterDto, ResendVerificationDto, UpdateProfileDto } from "./auth.dto.js";
 import { AuthRateLimitGuard } from "./auth-rate-limit.guard.js";
 import { JwtAuthGuard, currentUser } from "./auth.guard.js";
 
@@ -29,6 +29,12 @@ export class AuthController {
   async resendVerification(@Body() body: ResendVerificationDto, @Req() request: Request, @Res({ passthrough: true }) response: Response) {
     await this.auth.resendVerification(body.email, response.locals.requestId, request.ip);
     return { accepted: true };
+  }
+
+  @Post("correct-pending-email")
+  @UseGuards(AuthRateLimitGuard)
+  correctPendingEmail(@Body() body: CorrectPendingEmailDto, @Req() request: Request, @Res({ passthrough: true }) response: Response) {
+    return this.auth.correctPendingEmail(body, response.locals.requestId, request.ip);
   }
 
   @Post("login")
@@ -69,6 +75,16 @@ export class AuthController {
     response.clearCookie(this.auth.refreshCookieName(), { httpOnly: true, secure: this.auth.refreshCookieOptions().secure, sameSite: this.auth.refreshCookieOptions().sameSite, path: "/api/v1/auth" });
     response.clearCookie(this.auth.csrfCookieName(), { httpOnly: false, secure: this.auth.csrfCookieOptions().secure, sameSite: this.auth.csrfCookieOptions().sameSite, path: "/" });
     return { status: "ok" };
+  }
+
+  @Post("logout-all")
+  @UseGuards(JwtAuthGuard)
+  async logoutAll(@Req() request: Request, @Res({ passthrough: true }) response: Response) {
+    const user = currentUser(request)!;
+    const result = await this.auth.logoutAll(user.id, response.locals.requestId, request.ip);
+    response.clearCookie(this.auth.refreshCookieName(), { httpOnly: true, secure: this.auth.refreshCookieOptions().secure, sameSite: this.auth.refreshCookieOptions().sameSite, path: "/api/v1/auth" });
+    response.clearCookie(this.auth.csrfCookieName(), { httpOnly: false, secure: this.auth.csrfCookieOptions().secure, sameSite: this.auth.csrfCookieOptions().sameSite, path: "/" });
+    return result;
   }
 
   @Get("me")

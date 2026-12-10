@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException, 
 import { DatabaseService } from "../database/database.service.js";
 import { AuditService } from "../audit/audit.service.js";
 import { SpotPlayerService } from "../spotplayer/spotplayer.service.js";
+import { CatalogService } from "../catalog/catalog.service.js";
 import type { GrantEnrollmentDto, LessonProgressDto } from "./learning.dto.js";
 
 const chooseTranslation = (translations: any[], requested: string, baseLocale: string) => translations.find((item) => item.localeCode === requested) ?? translations.find((item) => item.localeCode === baseLocale) ?? translations[0] ?? null;
@@ -35,7 +36,7 @@ const enrollmentPackageInclude = {
 
 @Injectable()
 export class LearningService {
-  constructor(private readonly database: DatabaseService, private readonly auditService: AuditService, @Optional() private readonly spotPlayer?: SpotPlayerService) {}
+  constructor(private readonly database: DatabaseService, private readonly auditService: AuditService, @Optional() private readonly spotPlayer?: SpotPlayerService, @Optional() private readonly catalog?: CatalogService) {}
 
   private async locale(requested: string | undefined, userId: string) {
     const [user, locales] = await Promise.all([
@@ -186,10 +187,29 @@ export class LearningService {
   async saveProgress(userId: string, lessonId: string, input: LessonProgressDto) {
     const lesson = await this.database.lesson.findFirst({ where: { id: lessonId, status: "PUBLISHED", course: { status: "PUBLISHED", packages: { some: { package: { status: { not: "ARCHIVED" }, enrollments: { some: activeEnrollmentWhere(userId) } } } } } }, select: { id: true, durationSeconds: true } });
     if (!lesson) throw new NotFoundException("Learning resource not found.");
-    if (lesson.durationSeconds !== null && input.positionSeconds > lesson.durationSeconds) throw new BadRequestException("Progress cannot exceed the lesson duration.");
+    const positionSeconds = lesson.durationSeconds === null ? input.positionSeconds : Math.min(input.positionSeconds, lesson.durationSeconds);
     const completedAt = input.completed === true ? new Date() : input.completed === false ? null : undefined;
-    const progress = await this.database.lessonProgress.upsert({ where: { userId_lessonId: { userId, lessonId } }, update: { positionSeconds: input.positionSeconds, ...(completedAt === undefined ? {} : { completedAt }), lastViewedAt: new Date() }, create: { userId, lessonId, positionSeconds: input.positionSeconds, completedAt: completedAt ?? null, lastViewedAt: new Date() } });
+    const progress = await this.database.lessonProgress.upsert({ where: { userId_lessonId: { userId, lessonId } }, update: { positionSeconds, ...(completedAt === undefined ? {} : { completedAt }), lastViewedAt: new Date() }, create: { userId, lessonId, positionSeconds, completedAt: completedAt ?? null, lastViewedAt: new Date() } });
     return { lessonId: progress.lessonId, positionSeconds: progress.positionSeconds, completed: Boolean(progress.completedAt), completedAt: progress.completedAt, lastViewedAt: progress.lastViewedAt, updatedAt: progress.updatedAt };
+  }
+
+  async getStudentMedia(userId: string, lessonId: string, mediaId: string) {
+    const media = await this.database.lessonMedia.findFirst({
+      where: {
+        lessonId,
+        mediaAssetId: mediaId,
+        mediaAsset: { status: "READY" },
+        lesson: { status: "PUBLISHED", course: { status: "PUBLISHED", packages: { some: { package: { status: { not: "ARCHIVED" }, enrollments: { some: activeEnrollmentWhere(userId) } } } } } },
+      },
+      include: { mediaAsset: true },
+    });
+    if (!media || !this.catalog) throw new NotFoundException("Learning file not found.");
+    return { path: this.catalog.mediaPath(media.mediaAsset.storageKey), filename: media.mediaAsset.originalFilename, mimeType: media.mediaAsset.mimeType, byteSize: media.mediaAsset.byteSize.toString() };
+  }
+
+  async listOwnLicenses(userId: string, page = 1, pageSize = 25) {
+    if (!this.spotPlayer) return { items: [], page, pageSize, total: 0 };
+    return this.spotPlayer.listLicensesForUser(userId, page, pageSize);
   }
 
   async playbackAccess(userId: string, lessonId: string, requestedLocale?: string) {

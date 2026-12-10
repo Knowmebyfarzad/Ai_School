@@ -53,6 +53,16 @@ const chooseTranslation = <T extends { localeCode: string }>(translations: T[], 
     ?? null;
 };
 
+const searchVariants = (value: string) => {
+  const arabicToPersian = value.replaceAll("ي", "ی").replaceAll("ى", "ی").replaceAll("ك", "ک");
+  const persianToArabic = value.replaceAll("ی", "ي").replaceAll("ک", "ك");
+  const toLatinDigits = (input: string) => input.replace(/[۰-۹٠-٩]/g, (digit) => {
+    const code = digit.charCodeAt(0);
+    return String(code >= 0x06f0 && code <= 0x06f9 ? code - 0x06f0 : code - 0x0660);
+  });
+  return [...new Set([value, arabicToPersian, persianToArabic, toLatinDigits(value), toLatinDigits(arabicToPersian)])].filter(Boolean);
+};
+
 const parseStoredJson = (value: string): unknown => {
   try {
     return JSON.parse(value) as unknown;
@@ -109,9 +119,14 @@ export class PublicStorefrontService {
   async listPackages(query: PublicCatalogQueryDto) {
     const locale = await this.resolveLocale(query.locale);
     if (query.minPriceToman !== undefined && query.maxPriceToman !== undefined && query.minPriceToman > query.maxPriceToman) throw new BadRequestException("The minimum price cannot exceed the maximum price.");
+    const search = query.search?.trim();
+    const searchWhere = search ? searchVariants(search).flatMap((variant) => [
+      { slug: { contains: variant } },
+      { translations: { some: { OR: [{ title: { contains: variant } }, { summary: { contains: variant } }, { description: { contains: variant } }] } } },
+    ]) : [];
     const where = {
       status: "PUBLISHED",
-      ...(query.search?.trim() ? { OR: [{ slug: { contains: query.search.trim() } }, { translations: { some: { title: { contains: query.search.trim() } } } }] } : {}),
+      ...(searchWhere.length ? { OR: searchWhere } : {}),
       ...(query.category?.trim() ? { categories: { some: { category: { slug: query.category.trim(), status: "PUBLISHED" } } } } : {}),
       ...(query.minPriceToman !== undefined || query.maxPriceToman !== undefined ? { priceToman: { ...(query.minPriceToman !== undefined ? { gte: query.minPriceToman } : {}), ...(query.maxPriceToman !== undefined ? { lte: query.maxPriceToman } : {}) } } : {}),
     };

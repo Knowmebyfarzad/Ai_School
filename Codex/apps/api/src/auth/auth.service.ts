@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { ConflictException, ForbiddenException, Injectable, NotFoundException, UnauthorizedException } from "@nestjs/common";
+import { ConflictException, ForbiddenException, Injectable, NotFoundException, Optional, UnauthorizedException } from "@nestjs/common";
 import type { Request } from "express";
 import { DatabaseService } from "../database/database.service.js";
 import { sha256Hex } from "../common/data-integrity.js";
@@ -7,6 +7,8 @@ import { loadEnvironment } from "../config/environment.js";
 import { signJwt, verifyJwt } from "./jwt.js";
 import { hashPassword, verifyPassword } from "./password-hasher.js";
 import type { AuthenticatedUser, SafeUser } from "./auth.types.js";
+import { DomainException } from "../common/domain-exception.js";
+import { NotificationService } from "../common/notification.service.js";
 
 const normalizeEmail = (email: string) => email.trim().toLocaleLowerCase("en-US");
 const DUMMY_PASSWORD_HASH = "pbkdf2_sha256$600000$QkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkI$Yua3J6B20nylGb6Ivq1X5sFWp7DsV0enE70kjJ3crXU";
@@ -59,7 +61,7 @@ const accessInclude = {
 export class AuthService {
   private readonly environment = loadEnvironment();
 
-  constructor(private readonly database: DatabaseService) {}
+  constructor(private readonly database: DatabaseService, @Optional() private readonly notification?: NotificationService) {}
 
   private accessToken(user: SafeUser, sessionId: string) {
     const expiresAt = new Date(Date.now() + this.environment.accessTokenTtlSeconds * 1000);
@@ -80,6 +82,10 @@ export class AuthService {
   private refreshToken(userId: string, sessionId: string) {
     const jti = randomUUID();
     const expiresAt = new Date(Date.now() + this.environment.refreshTokenTtlSeconds * 1000);
+    return { ...this.refreshTokenWithJti(userId, sessionId, jti, expiresAt), jti, expiresAt };
+  }
+
+  private refreshTokenWithJti(userId: string, sessionId: string, jti: string, expiresAt: Date) {
     const token = signJwt({
       iss: this.environment.jwtIssuer,
       aud: this.environment.jwtAudience,
@@ -89,7 +95,7 @@ export class AuthService {
       typ: "refresh",
       exp: Math.floor(expiresAt.getTime() / 1000),
     }, this.environment.jwtRefreshSecret);
-    return { token, jti, expiresAt };
+    return { token };
   }
 
   private tokensFor(user: SafeUser, sessionId: string) {
@@ -125,6 +131,7 @@ export class AuthService {
       await transaction.securityEvent.create({ data: { userId: created.id, eventType: "REGISTRATION", outcome: "SUCCESS", requestId, ipSummary } });
       return created;
     });
+    await this.notification?.sendVerificationEmail(user.emailDisplay, verificationToken);
     return { ...safeUser(user), verificationToken };
   }
 
@@ -132,6 +139,10 @@ export class AuthService {
     const emailNormalized = normalizeEmail(input.email);
     const user = await this.database.user.findUnique({ where: { emailNormalized }, include: accessInclude });
     const valid = user ? await verifyPassword(input.password, user.passwordHash) : await verifyPassword(input.password, DUMMY_PASSWORD_HASH);
+    if (user && valid && user.status === "PENDING_VERIFICATION" && !user.emailVerifiedAt) {
+      await this.database.securityEvent.create({ data: { userId: user.id, eventType: "LOGIN", outcome: "FAILED", requestId, ipSummary, detailJson: JSON.stringify({ code: "EMAIL_NOT_VERIFIED" }) } });
+      throw new DomainException("EMAIL_NOT_VERIFIED", "Invalid email or password. Email is not verified; request a new verification link.", 403, { canResendVerification: true });
+    }
     if (!user || !valid || user.status !== "ACTIVE" || !user.emailVerifiedAt) {
       await this.database.securityEvent.create({ data: { userId: user?.id, eventType: "LOGIN", outcome: "FAILED", requestId, ipSummary } });
       throw new UnauthorizedException("Invalid email or password.");
@@ -158,8 +169,10 @@ export class AuthService {
   }
 
   async verifyEmail(token: string, requestId: string, ipSummary?: string) {
-    const record = await this.database.emailVerificationToken.findUnique({ where: { tokenHash: sha256Hex(token) } });
-    if (!record || record.usedAt || record.invalidatedAt || record.expiresAt <= new Date()) throw new UnauthorizedException("Verification token is invalid or expired.");
+    const record = await this.database.emailVerificationToken.findUnique({ where: { tokenHash: sha256Hex(token) }, include: { user: { select: { status: true, emailVerifiedAt: true } } } });
+    if (!record) throw new UnauthorizedException("Verification token is invalid or expired.");
+    if (record.usedAt && record.user.emailVerifiedAt) return { status: "already_verified" };
+    if (record.invalidatedAt || record.expiresAt <= new Date()) throw new UnauthorizedException("Verification token is invalid or expired.");
     const now = new Date();
     const updated = await this.database.$transaction(async (transaction) => {
       const consumed = await transaction.emailVerificationToken.updateMany({ where: { id: record.id, usedAt: null, invalidatedAt: null }, data: { usedAt: now } });
@@ -181,7 +194,25 @@ export class AuthService {
       await transaction.emailVerificationToken.create({ data: { userId: user.id, tokenHash: sha256Hex(token), expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000), contextSummary: "resend" } });
       await transaction.securityEvent.create({ data: { userId: user.id, eventType: "EMAIL_VERIFICATION_RESENT", outcome: "SUCCESS", requestId, ipSummary } });
     });
+    await this.notification?.sendVerificationEmail(user.emailDisplay, token);
     return { accepted: true, verificationToken: token };
+  }
+
+  async correctPendingEmail(input: { currentEmail: string; newEmail: string; password: string }, requestId: string, ipSummary?: string) {
+    const current = await this.database.user.findUnique({ where: { emailNormalized: normalizeEmail(input.currentEmail) } });
+    if (!current || current.status !== "PENDING_VERIFICATION" || current.emailVerifiedAt || !(await verifyPassword(input.password, current.passwordHash))) throw new UnauthorizedException("Invalid email or password.");
+    const emailNormalized = normalizeEmail(input.newEmail);
+    const conflict = await this.database.user.findUnique({ where: { emailNormalized }, select: { id: true } });
+    if (conflict) throw new ConflictException("An account with this email already exists.");
+    const verificationToken = randomBytes(32).toString("base64url");
+    await this.database.$transaction(async (transaction) => {
+      await transaction.user.update({ where: { id: current.id }, data: { emailNormalized, emailDisplay: input.newEmail.trim() } });
+      await transaction.emailVerificationToken.updateMany({ where: { userId: current.id, usedAt: null, invalidatedAt: null }, data: { invalidatedAt: new Date() } });
+      await transaction.emailVerificationToken.create({ data: { userId: current.id, tokenHash: sha256Hex(verificationToken), expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000), contextSummary: "email-correction" } });
+      await transaction.securityEvent.create({ data: { userId: current.id, eventType: "PENDING_EMAIL_CORRECTED", outcome: "SUCCESS", requestId, ipSummary } });
+    });
+    await this.notification?.sendVerificationEmail(input.newEmail.trim(), verificationToken);
+    return { accepted: true, verificationToken };
   }
 
   async requestPasswordReset(email: string, requestId: string, ipSummary?: string) {
@@ -193,6 +224,7 @@ export class AuthService {
       await transaction.passwordRecoveryToken.create({ data: { userId: user.id, tokenHash: sha256Hex(token), expiresAt: new Date(Date.now() + 30 * 60 * 1000), contextSummary: "password-reset" } });
       await transaction.securityEvent.create({ data: { userId: user.id, eventType: "PASSWORD_RESET_REQUESTED", outcome: "SUCCESS", requestId, ipSummary } });
     });
+    await this.notification?.sendPasswordResetEmail(user.emailDisplay, token);
     return { accepted: true, recoveryToken: token };
   }
 
@@ -250,6 +282,17 @@ export class AuthService {
     const session = await this.database.session.findUnique({ where: { id: claims.sid }, include: { user: { include: accessInclude } } });
     if (!session || session.userId !== claims.sub || session.user.status !== "ACTIVE" || session.revokedAt || session.expiresAt <= new Date()) throw new UnauthorizedException("Authentication is required.");
     const tokenMatches = session.refreshJti === claims.jti && secureEqual(session.refreshTokenHash, sha256Hex(presented));
+    const graceMatches = session.previousRefreshJti === claims.jti
+      && Boolean(session.previousRefreshTokenHash)
+      && secureEqual(session.previousRefreshTokenHash!, sha256Hex(presented))
+      && Boolean(session.refreshGraceUntil && session.refreshGraceUntil > new Date());
+    const publicUser = safeUser(session.user);
+    if (graceMatches && session.refreshJti) {
+      const access = this.accessToken(publicUser, session.id);
+      const refresh = this.refreshTokenWithJti(session.userId, session.id, session.refreshJti, session.expiresAt);
+      await this.database.securityEvent.create({ data: { userId: session.userId, eventType: "TOKEN_REFRESH_GRACE_REPLAY", outcome: "SUCCESS", requestId, ipSummary } });
+      return { accessToken: access.token, accessTokenExpiresAt: access.expiresAt, refreshToken: refresh.token, refreshTokenJti: session.refreshJti, refreshTokenExpiresAt: session.expiresAt, user: publicUser, sessionId: session.id };
+    }
     if (!tokenMatches) {
       await this.database.$transaction([
         this.database.session.update({ where: { id: session.id }, data: { revokedAt: new Date(), revokeReason: "REFRESH_TOKEN_REUSE" } }),
@@ -257,19 +300,31 @@ export class AuthService {
       ]);
       throw new UnauthorizedException("Authentication is required.");
     }
-    const publicUser = safeUser(session.user);
     const tokens = this.tokensFor(publicUser, session.id);
     const rotated = await this.database.$transaction(async (transaction) => {
-      const updated = await transaction.session.updateMany({ where: { id: session.id, refreshTokenHash: session.refreshTokenHash }, data: { refreshTokenHash: sha256Hex(tokens.refreshToken), refreshJti: tokens.refreshTokenJti, expiresAt: tokens.refreshTokenExpiresAt, lastSeenAt: new Date(), ipSummary } });
+      const updated = await transaction.session.updateMany({ where: { id: session.id, refreshTokenHash: session.refreshTokenHash }, data: { refreshTokenHash: sha256Hex(tokens.refreshToken), refreshJti: tokens.refreshTokenJti, previousRefreshTokenHash: session.refreshTokenHash, previousRefreshJti: session.refreshJti, refreshGraceUntil: new Date(Date.now() + 10_000), expiresAt: tokens.refreshTokenExpiresAt, lastSeenAt: new Date(), ipSummary } });
       if (updated.count !== 1) {
+        const current = await transaction.session.findUnique({ where: { id: session.id } });
+        const concurrentGrace = current?.previousRefreshJti === claims.jti
+          && Boolean(current.previousRefreshTokenHash)
+          && secureEqual(current.previousRefreshTokenHash!, sha256Hex(presented))
+          && Boolean(current.refreshGraceUntil && current.refreshGraceUntil > new Date());
+        if (concurrentGrace) return "grace" as const;
         await transaction.session.update({ where: { id: session.id }, data: { revokedAt: new Date(), revokeReason: "REFRESH_TOKEN_REUSE" } });
         await transaction.securityEvent.create({ data: { userId: session.userId, eventType: "REFRESH_TOKEN_REUSE", outcome: "FAILED", requestId, ipSummary } });
-        return false;
+        return false as const;
       }
       await transaction.securityEvent.create({ data: { userId: session.userId, eventType: "TOKEN_REFRESH", outcome: "SUCCESS", requestId, ipSummary } });
-      return true;
+      return true as const;
     });
     if (!rotated) throw new UnauthorizedException("Authentication is required.");
+    if (rotated === "grace") {
+      const current = await this.database.session.findUnique({ where: { id: session.id } });
+      if (!current?.refreshJti) throw new UnauthorizedException("Authentication is required.");
+      const access = this.accessToken(publicUser, session.id);
+      const refresh = this.refreshTokenWithJti(session.userId, session.id, current.refreshJti, current.expiresAt);
+      return { accessToken: access.token, accessTokenExpiresAt: access.expiresAt, refreshToken: refresh.token, refreshTokenJti: current.refreshJti, refreshTokenExpiresAt: current.expiresAt, user: publicUser, sessionId: session.id };
+    }
     return { ...tokens, user: publicUser, sessionId: session.id };
   }
 
@@ -287,7 +342,7 @@ export class AuthService {
     } catch { throw new UnauthorizedException("Authentication is required."); }
     const session = await this.database.session.findUnique({ where: { id: claims.sid }, include: { user: { include: accessInclude } } });
     if (!session || session.userId !== claims.sub || session.revokedAt || session.expiresAt <= new Date() || session.user.status !== "ACTIVE") throw new UnauthorizedException("Authentication is required.");
-    await this.database.session.update({ where: { id: session.id }, data: { lastSeenAt: new Date() } });
+    await this.database.session.updateMany({ where: { id: session.id, lastSeenAt: { lt: new Date(Date.now() - 60_000) } }, data: { lastSeenAt: new Date() } });
     const user = safeUser(session.user);
     return { ...user, sessionId: session.id, accessTokenId: claims.jti };
   }
@@ -299,6 +354,26 @@ export class AuthService {
       this.database.session.update({ where: { id: sessionId }, data: { revokedAt: new Date(), revokeReason: "LOGOUT" } }),
       this.database.securityEvent.create({ data: { userId: session.userId, eventType: "LOGOUT", outcome: "SUCCESS", requestId, ipSummary } }),
     ]);
+  }
+
+  async logoutAll(userId: string, requestId: string, ipSummary?: string) {
+    const now = new Date();
+    const result = await this.database.$transaction(async (transaction) => {
+      const revoked = await transaction.session.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: now, revokeReason: "LOGOUT_ALL" } });
+      await transaction.securityEvent.create({ data: { userId, eventType: "LOGOUT_ALL", outcome: "SUCCESS", requestId, ipSummary, detailJson: JSON.stringify({ revokedCount: revoked.count }) } });
+      return revoked.count;
+    });
+    return { status: "ok", revokedCount: result };
+  }
+
+  async cleanupExpiredCredentials() {
+    const now = new Date();
+    const [sessions, recoveryTokens, verificationTokens] = await this.database.$transaction([
+      this.database.session.deleteMany({ where: { OR: [{ expiresAt: { lte: now } }, { revokedAt: { not: null }, lastSeenAt: { lte: new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000) } }] } }),
+      this.database.passwordRecoveryToken.deleteMany({ where: { OR: [{ expiresAt: { lte: now } }, { usedAt: { not: null } }, { invalidatedAt: { not: null } }] } }),
+      this.database.emailVerificationToken.deleteMany({ where: { OR: [{ expiresAt: { lte: now } }, { usedAt: { not: null } }, { invalidatedAt: { not: null } }] } }),
+    ]);
+    return { sessions: sessions.count, recoveryTokens: recoveryTokens.count, verificationTokens: verificationTokens.count };
   }
 
   async updateProfile(userId: string, input: { displayName?: string | null; preferredLocaleCode?: string | null }, requestId: string) {

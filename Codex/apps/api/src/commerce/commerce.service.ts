@@ -1,13 +1,15 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { BadRequestException, ConflictException, Injectable, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
 import { DatabaseService } from "../database/database.service.js";
 import { AuditService } from "../audit/audit.service.js";
+import { sha256Hex } from "../common/data-integrity.js";
 import { loadEnvironment } from "../config/environment.js";
 import type { AddCartItemDto, CheckoutDto, OrderListQueryDto, PaymentCallbackDto, SalesReportQueryDto } from "./commerce.dto.js";
 import { OfflinePaymentProvider } from "./offline-payment.provider.js";
 import type { PaymentProvider, VerifyPaymentResult } from "./payment-provider.js";
 
 const cartInclude = { items: { orderBy: { createdAt: "asc" as const }, include: { package: { include: { translations: true } } } } } as const;
+const guestCartInclude = { items: { orderBy: { createdAt: "asc" as const }, include: { package: { include: { translations: true } } } } } as const;
 const paymentSelect = { id: true, providerCode: true, status: true, requestedAmountToman: true, providerRequestId: true, providerTransactionId: true, failureCode: true, failureDetail: true, createdAt: true, updatedAt: true, transaction: { select: { amountToman: true, verifiedAt: true } } } as const;
 const orderInclude = { items: { include: { package: { select: { id: true, slug: true } } } }, payments: { select: paymentSelect } } as const;
 
@@ -36,6 +38,72 @@ export class CommerceService {
     const existing = await this.database.cart.findFirst({ where: { userId, status: "ACTIVE" }, orderBy: { createdAt: "asc" }, include: cartInclude });
     if (existing || !create) return existing;
     return this.database.cart.create({ data: { userId, status: "ACTIVE" }, include: cartInclude });
+  }
+
+  guestToken() { return randomBytes(32).toString("base64url"); }
+
+  guestCookieOptions() { return { httpOnly: true, secure: this.environment.sessionSecure, sameSite: this.environment.sessionSameSite, path: "/api/v1", maxAge: 30 * 24 * 60 * 60 * 1000 }; }
+
+  private async guestCart(token: string, create = false) {
+    const tokenHash = sha256Hex(token);
+    let cart = await this.database.guestCart.findUnique({ where: { tokenHash }, include: guestCartInclude });
+    if (cart && cart.expiresAt <= new Date()) {
+      await this.database.guestCart.delete({ where: { id: cart.id } });
+      cart = null;
+    }
+    if (cart || !create) return cart;
+    return this.database.guestCart.create({ data: { tokenHash, expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) }, include: guestCartInclude });
+  }
+
+  private serializeGuestCart(cart: any) {
+    if (!cart) return { status: "EMPTY", items: [], subtotalToman: 0, totalToman: 0, currencyUnit: "TOMAN" };
+    const items = cart.items.map(({ package: item, quantity }: any) => ({ packageId: item.id, slug: item.slug, title: this.packageTitle(item), unitPriceToman: item.priceToman, quantity, lineTotalToman: item.priceToman * quantity }));
+    const subtotalToman = items.reduce((sum: number, item: any) => sum + item.lineTotalToman, 0);
+    return { id: cart.id, status: "ACTIVE", items, subtotalToman, totalToman: subtotalToman, currencyUnit: "TOMAN" };
+  }
+
+  async getGuestCart(token?: string) { return this.serializeGuestCart(token ? await this.guestCart(token) : null); }
+
+  async addGuestCartItem(token: string, input: AddCartItemDto) {
+    const item = await this.database.package.findUnique({ where: { id: input.packageId }, select: { id: true, status: true } });
+    if (!item || item.status !== "PUBLISHED") throw new NotFoundException("Package is not available for purchase.");
+    const cart = await this.guestCart(token, true);
+    await this.database.guestCartItem.upsert({ where: { guestCartId_packageId: { guestCartId: cart!.id, packageId: item.id } }, update: { quantity: 1 }, create: { guestCartId: cart!.id, packageId: item.id, quantity: 1 } });
+    return this.serializeGuestCart(await this.guestCart(token));
+  }
+
+  async removeGuestCartItem(token: string, packageId: string) {
+    const cart = await this.guestCart(token);
+    if (cart) await this.database.guestCartItem.deleteMany({ where: { guestCartId: cart.id, packageId } });
+    return this.serializeGuestCart(await this.guestCart(token));
+  }
+
+  async clearGuestCart(token: string) {
+    const cart = await this.guestCart(token);
+    if (cart) await this.database.guestCartItem.deleteMany({ where: { guestCartId: cart.id } });
+    return this.serializeGuestCart(await this.guestCart(token));
+  }
+
+  async mergeGuestCart(userId: string, token: string | undefined, requestId: string) {
+    if (!token) return this.getCart(userId);
+    const guest = await this.guestCart(token);
+    if (!guest?.items.length) return this.getCart(userId);
+    await this.database.$transaction(async (transaction) => {
+      let cart = await transaction.cart.findFirst({ where: { userId, status: "ACTIVE" }, include: cartInclude });
+      if (!cart) cart = await transaction.cart.create({ data: { userId, status: "ACTIVE" }, include: cartInclude });
+      for (const item of guest.items) {
+        const enrolled = await transaction.enrollment.findFirst({ where: activeEnrollmentWhere(userId, item.packageId), select: { id: true } });
+        if (!enrolled) await transaction.cartItem.upsert({ where: { cartId_packageId: { cartId: cart.id, packageId: item.packageId } }, update: { quantity: 1 }, create: { cartId: cart.id, packageId: item.packageId, quantity: 1 } });
+      }
+      await transaction.guestCart.delete({ where: { id: guest.id } });
+    });
+    await this.auditService.record({ actorUserId: userId, actorType: "USER", action: "GUEST_CART_MERGED", resourceType: "CART", outcome: "SUCCESS", requestId, changes: { guestCartId: guest.id } });
+    return this.getCart(userId);
+  }
+
+  async cleanupGuestCarts() {
+    const result = await this.database.guestCart.deleteMany({ where: { expiresAt: { lte: new Date() } } });
+    return { deleted: result.count };
   }
 
   private packageTitle(item: any) {
@@ -84,7 +152,7 @@ export class CommerceService {
     const existing = await this.database.paymentAttempt.findUnique({ where: { idempotencyKey }, include: { order: { include: orderInclude } } });
     if (existing) {
       if (existing.order.userId !== userId) throw new ConflictException("The idempotency key is already in use.");
-      const terminal = ["VERIFIED", "FAILED", "CANCELLED", "PAYMENT_FAILED", "PROVIDER_ERROR"].includes(existing.status);
+      const terminal = ["VERIFIED", "FAILED", "CANCELLED", "EXPIRED", "PAYMENT_FAILED", "PROVIDER_ERROR"].includes(existing.status);
       const replay = !terminal && existing.providerRequestId ? await this.provider().createPayment({ attemptId: existing.id, orderNumber: existing.order.orderNumber, amountToman: existing.order.totalToman, idempotencyKey, callbackUrl: `${this.environment.paymentCallbackBaseUrl}/${existing.providerCode}/callback` }) : null;
       return { order: this.safeOrder(existing.order), payment: { id: existing.id, providerCode: existing.providerCode, status: existing.status, providerRequestId: existing.providerRequestId, redirectUrl: replay?.redirectUrl ?? null, expiresAt: replay?.expiresAt ?? null } };
     }
@@ -98,12 +166,22 @@ export class CommerceService {
     const subtotalToman = cart.items.reduce((sum, item) => sum + item.package.priceToman * item.quantity, 0);
     if (!Number.isSafeInteger(subtotalToman) || subtotalToman < 0) throw new BadRequestException("The order total is invalid.");
     const order = await this.database.$transaction(async (transaction) => {
-      const created = await transaction.order.create({ data: { orderNumber: this.orderNumber(), userId, status: "PENDING_PAYMENT", subtotalToman, discountToman: 0, totalToman: subtotalToman, currencyUnit: "TOMAN", placedAt: new Date(), expiresAt: new Date(Date.now() + 30 * 60 * 1000), items: { create: cart.items.map((item) => ({ packageId: item.package.id, packageTitleSnapshot: this.packageTitle(item.package), unitPriceToman: item.package.priceToman, quantity: item.quantity, lineTotalToman: item.package.priceToman * item.quantity })) }, payments: { create: { providerCode: this.environment.paymentProviderCode, status: "CREATED", idempotencyKey, requestedAmountToman: subtotalToman } } }, include: orderInclude });
+      const isFree = subtotalToman === 0;
+      const created = await transaction.order.create({ data: { orderNumber: this.orderNumber(), userId, status: isFree ? "PAID" : "PENDING_PAYMENT", subtotalToman, discountToman: 0, totalToman: subtotalToman, currencyUnit: "TOMAN", placedAt: new Date(), paidAt: isFree ? new Date() : null, expiresAt: isFree ? null : new Date(Date.now() + 30 * 60 * 1000), items: { create: cart.items.map((item) => ({ packageId: item.package.id, packageTitleSnapshot: this.packageTitle(item.package), unitPriceToman: item.package.priceToman, quantity: item.quantity, lineTotalToman: item.package.priceToman * item.quantity })) }, payments: { create: { providerCode: isFree ? "free" : this.environment.paymentProviderCode, status: isFree ? "VERIFIED" : "CREATED", idempotencyKey, requestedAmountToman: subtotalToman } } }, include: orderInclude });
       await transaction.cart.update({ where: { id: cart.id }, data: { status: "CHECKED_OUT" } });
+      if (isFree) {
+        const payment = created.payments[0];
+        if (payment) await transaction.paymentTransaction.create({ data: { paymentAttemptId: payment.id, amountToman: 0, providerAmount: BigInt(0), providerUnit: "TOMAN", verifiedAt: new Date() } });
+        for (const item of created.items) await transaction.enrollment.create({ data: { userId, packageId: item.packageId, sourceType: "FREE_ORDER", sourceOrderItemId: item.id, status: "ACTIVE" } });
+      }
       return created;
     });
     const attempt = order.payments[0];
     if (!attempt) throw new Error("Checkout payment attempt was not created.");
+    if (order.totalToman === 0) {
+      await this.auditService.record({ actorUserId: userId, actorType: "USER", action: "FREE_CHECKOUT_COMPLETED", resourceType: "ORDER", resourceId: order.id, outcome: "SUCCESS", requestId });
+      return { order: this.safeOrder(order), payment: { id: attempt.id, providerCode: attempt.providerCode, status: attempt.status, providerRequestId: null, redirectUrl: null, expiresAt: null } };
+    }
     try {
       const createdPayment = await this.provider().createPayment({ attemptId: attempt.id, orderNumber: order.orderNumber, amountToman: order.totalToman, idempotencyKey, callbackUrl: `${this.environment.paymentCallbackBaseUrl}/${this.environment.paymentProviderCode}/callback` });
       const updatedAttempt = await this.database.paymentAttempt.update({ where: { id: attempt.id }, data: { providerRequestId: createdPayment.providerRequestId, status: "REDIRECT_READY" } });
@@ -116,6 +194,70 @@ export class CommerceService {
       ]);
       throw error;
     }
+  }
+
+  async retryPayment(userId: string, orderId: string, requestId: string) {
+    const order = await this.database.order.findFirst({ where: { id: orderId, userId }, include: orderInclude });
+    if (!order) throw new NotFoundException("Order not found.");
+    if (!["PAYMENT_FAILED", "CANCELLED"].includes(order.status)) throw new ConflictException(order.status === "EXPIRED" ? "This order has expired; start a new checkout." : "This order is not eligible for payment retry.");
+    if (order.totalToman <= 0) throw new ConflictException("Free orders do not require payment.");
+    const idempotencyKey = `retry-${randomUUID()}`;
+    const pending = await this.database.$transaction(async (transaction) => transaction.order.update({
+      where: { id: order.id },
+      data: {
+        status: "PENDING_PAYMENT",
+        expiresAt: new Date(Date.now() + 30 * 60 * 1000),
+        payments: { create: { providerCode: this.environment.paymentProviderCode, status: "CREATED", idempotencyKey, requestedAmountToman: order.totalToman } },
+      },
+      include: orderInclude,
+    }));
+    const attempt = pending.payments[pending.payments.length - 1];
+    if (!attempt) throw new Error("Retry payment attempt was not created.");
+    try {
+      const createdPayment = await this.provider().createPayment({ attemptId: attempt.id, orderNumber: pending.orderNumber, amountToman: pending.totalToman, idempotencyKey, callbackUrl: `${this.environment.paymentCallbackBaseUrl}/${this.environment.paymentProviderCode}/callback` });
+      const updatedAttempt = await this.database.paymentAttempt.update({ where: { id: attempt.id }, data: { providerRequestId: createdPayment.providerRequestId, status: "REDIRECT_READY" } });
+      const refreshed = await this.database.order.findUniqueOrThrow({ where: { id: order.id }, include: orderInclude });
+      await this.auditService.record({ actorUserId: userId, actorType: "USER", action: "PAYMENT_RETRY_CREATED", resourceType: "ORDER", resourceId: order.id, outcome: "SUCCESS", requestId, changes: { paymentAttemptId: attempt.id } });
+      return { order: this.safeOrder(refreshed), payment: { id: updatedAttempt.id, providerCode: updatedAttempt.providerCode, status: updatedAttempt.status, providerRequestId: updatedAttempt.providerRequestId, redirectUrl: createdPayment.redirectUrl, expiresAt: createdPayment.expiresAt } };
+    } catch (error) {
+      await this.database.$transaction([
+        this.database.paymentAttempt.update({ where: { id: attempt.id }, data: { status: "PROVIDER_ERROR", failureCode: "PROVIDER_UNAVAILABLE", failureDetail: error instanceof Error ? error.message.slice(0, 300) : "Payment provider error." } }),
+        this.database.order.update({ where: { id: order.id }, data: { status: "PAYMENT_FAILED" } }),
+      ]);
+      throw error;
+    }
+  }
+
+  async reconcilePayment(attemptId: string, requestId: string) {
+    const attempt = await this.database.paymentAttempt.findUnique({ where: { id: attemptId }, include: { order: true } });
+    if (!attempt || !attempt.providerRequestId) throw new NotFoundException("Payment attempt not found or has no provider reference.");
+    if (["VERIFIED", "FAILED", "CANCELLED", "EXPIRED", "PAYMENT_FAILED", "PROVIDER_ERROR"].includes(attempt.status)) return { status: "already_processed", order: this.safeOrder(await this.database.order.findUniqueOrThrow({ where: { id: attempt.orderId }, include: orderInclude })) };
+    const callback = await this.provider().reconcilePayment({ attemptId: attempt.id, orderNumber: attempt.order.orderNumber, providerRequestId: attempt.providerRequestId, amountToman: attempt.requestedAmountToman });
+    const result = await this.verifyCallback(attempt.providerCode, callback, requestId);
+    await this.auditService.record({ actorType: "SYSTEM", action: "PAYMENT_RECONCILED", resourceType: "PAYMENT_ATTEMPT", resourceId: attempt.id, outcome: "SUCCESS", requestId, changes: { status: result.status, orderId: attempt.orderId } });
+    return result;
+  }
+
+  async reconcilePendingPayments(limit = 50, requestId = `reconcile-${randomUUID()}`) {
+    const attempts = await this.database.paymentAttempt.findMany({ where: { status: { in: ["REDIRECT_READY", "PENDING"] }, providerRequestId: { not: null }, order: { status: "PENDING_PAYMENT" } }, orderBy: { updatedAt: "asc" }, take: Math.min(100, Math.max(1, limit)), select: { id: true } });
+    const results = [];
+    for (const attempt of attempts) {
+      try { results.push(await this.reconcilePayment(attempt.id, requestId)); }
+      catch (error) { results.push({ attemptId: attempt.id, status: "ERROR", error: error instanceof Error ? error.message : "Reconciliation failed." }); }
+    }
+    return { attempted: attempts.length, results };
+  }
+
+  async expireOrders() {
+    const now = new Date();
+    const expired = await this.database.order.findMany({ where: { status: "PENDING_PAYMENT", expiresAt: { lte: now } }, select: { id: true } });
+    if (!expired.length) return { expired: 0 };
+    const ids = expired.map((order) => order.id);
+    await this.database.$transaction([
+      this.database.order.updateMany({ where: { id: { in: ids }, status: "PENDING_PAYMENT" }, data: { status: "EXPIRED" } }),
+      this.database.paymentAttempt.updateMany({ where: { orderId: { in: ids }, status: { in: ["CREATED", "REDIRECT_READY", "PENDING"] } }, data: { status: "EXPIRED" } }),
+    ]);
+    return { expired: ids.length };
   }
 
   async getOrder(userId: string, orderId: string) {

@@ -16,8 +16,19 @@ export class AuthRateLimitGuard implements CanActivate {
 
   canActivate(context: ExecutionContext) {
     const request = context.switchToHttp().getRequest<Request>();
-    const route = request.path.endsWith("/register") ? "register" : request.path.endsWith("/refresh") ? "refresh" : "login";
-    const policy = route === "register" ? { limit: 5, windowMs: 15 * 60_000 } : route === "refresh" ? { limit: 30, windowMs: 15 * 60_000 } : { limit: 10, windowMs: 15 * 60_000 };
+    const route = request.path.endsWith("/register") ? "register"
+      : request.path.endsWith("/refresh") ? "refresh"
+        : request.path.endsWith("/forgot-password") ? "password-recovery"
+          : request.path.endsWith("/reset-password") ? "password-reset"
+            : request.path.endsWith("/verify-email") ? "email-verification"
+                : request.path.endsWith("/resend-verification") ? "verification-resend"
+                  : request.path.endsWith("/correct-pending-email") ? "verification-resend"
+                : "login";
+    const policy = route === "register" ? { limit: 5, windowMs: 15 * 60_000 }
+      : route === "refresh" ? { limit: 30, windowMs: 15 * 60_000 }
+        : route === "password-recovery" || route === "verification-resend" ? { limit: 5, windowMs: 15 * 60_000 }
+          : route === "password-reset" || route === "email-verification" ? { limit: 10, windowMs: 15 * 60_000 }
+            : { limit: 10, windowMs: 15 * 60_000 };
     const now = Date.now();
     const ip = request.ip || "unknown";
     const body = request.body as { email?: unknown } | undefined;

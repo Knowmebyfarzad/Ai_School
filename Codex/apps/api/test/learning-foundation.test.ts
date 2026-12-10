@@ -87,7 +87,8 @@ test("enrollment-gated learning data and progress are safe and localized", async
   assert.equal(saved.completed, false);
   const complete = await learning.saveProgress(learnerId, lessonId, { positionSeconds: 120, completed: true });
   assert.equal(complete.completed, true);
-  await assert.rejects(() => learning.saveProgress(learnerId, lessonId, { positionSeconds: 121 }), /duration/);
+  const clamped = await learning.saveProgress(learnerId, lessonId, { positionSeconds: 121 });
+  assert.equal(clamped.positionSeconds, 120);
 
   const playback = await learning.playbackAccess(learnerId, lessonId, "en");
   assert.equal(playback.access.authorized, true);

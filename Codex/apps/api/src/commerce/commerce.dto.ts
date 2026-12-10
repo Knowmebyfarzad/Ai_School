@@ -22,6 +22,13 @@ export class CheckoutDto {
   idempotencyKey?: string;
 }
 
+export class PaymentReconcileDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(120)
+  attemptId!: string;
+}
+
 export class PaymentCallbackDto {
   @IsString()
   @MinLength(1)

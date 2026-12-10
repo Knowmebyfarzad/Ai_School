@@ -74,6 +74,9 @@ test("refresh rotates the refresh JWT and rejects reuse of the previous token", 
   const refreshed = await auth.refresh(request, "auth-test-refresh");
   assert.notEqual(refreshed.refreshToken, login.refreshToken);
   assert.notEqual(refreshed.accessToken, login.accessToken);
+  const graceReplay = await auth.refresh(request, "auth-test-refresh-grace");
+  assert.equal(graceReplay.refreshToken, refreshed.refreshToken);
+  await database.session.update({ where: { id: login.sessionId }, data: { refreshGraceUntil: new Date(Date.now() - 1) } });
   await assert.rejects(() => auth.refresh(request, "auth-test-reuse"), /Authentication is required/);
   const session = await database.session.findUnique({ where: { id: login.sessionId } });
   assert.equal(session?.revokeReason, "REFRESH_TOKEN_REUSE");

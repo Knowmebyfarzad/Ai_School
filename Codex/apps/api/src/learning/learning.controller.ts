@@ -33,6 +33,15 @@ export class LearningController {
 
   @Post("learning/lessons/:lessonId/playback")
   playback(@Param("lessonId") lessonId: string, @Query() query: LearningLocaleQueryDto, @Req() request: Request) { return this.learning.playbackAccess(currentUser(request)!.id, lessonId, query.locale); }
+
+  @Get("licenses")
+  licenses(@Query() query: LearningPageQueryDto, @Req() request: Request) { return this.learning.listOwnLicenses(currentUser(request)!.id, query.page, query.pageSize); }
+
+  @Get("learning/lessons/:lessonId/media/:mediaId")
+  async media(@Param("lessonId") lessonId: string, @Param("mediaId") mediaId: string, @Req() request: Request, @Res() response: Response) {
+    const file = await this.learning.getStudentMedia(currentUser(request)!.id, lessonId, mediaId);
+    response.sendFile(file.path, { headers: { "Content-Type": file.mimeType, "Content-Disposition": `attachment; filename="${file.filename.replace(/["\r\n]/g, "")}"`, "Content-Length": file.byteSize } });
+  }
 }
 
 @Controller("admin/users")

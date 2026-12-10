@@ -14,6 +14,13 @@ export type CreatePaymentResult = {
   expiresAt: Date;
 };
 
+export type ReconcilePaymentRequest = {
+  attemptId: string;
+  orderNumber: string;
+  providerRequestId: string;
+  amountToman: number;
+};
+
 export type VerifyPaymentRequest = {
   attemptId: string;
   providerRequestId: string;
@@ -41,4 +48,5 @@ export interface PaymentProvider {
   readonly code: string;
   createPayment(request: CreatePaymentRequest): Promise<CreatePaymentResult>;
   verifyPayment(request: VerifyPaymentRequest): Promise<VerifyPaymentResult>;
+  reconcilePayment(request: ReconcilePaymentRequest): Promise<VerifyPaymentRequest>;
 }
