@@ -11,17 +11,17 @@ export default function Faq({ t }: { t: LocaleData }) {
       id="faq"
       className="relative py-20 sm:py-28 px-5 sm:px-8"
       style={{
-        background: "#030712",
+        background: "#07080D",
       }}
     >
       <div className="max-w-3xl mx-auto">
         <div className="text-center mb-12">
-          <p className="text-xs font-bold tracking-[0.2em] uppercase text-blue-300 mb-3">
+          <p className="text-xs font-bold tracking-[0.2em] uppercase text-[#D6C7B2] mb-3">
             {t.faq.eyebrow}
           </p>
           <h2 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
             {t.faq.titleStart}{" "}
-            <span className="bg-gradient-to-r from-blue-300 to-indigo-400 bg-clip-text text-transparent">
+            <span className="bg-gradient-to-r from-[#F5EFE6] to-[#94A3B8] bg-clip-text text-transparent">
               {t.faq.titleAccent}
             </span>
           </h2>

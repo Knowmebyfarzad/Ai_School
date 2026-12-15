@@ -10,7 +10,7 @@ interface FooterProps {
 
 export default function Footer({ t, lang, onSelectLang }: FooterProps) {
   return (
-    <footer className="border-t border-white/[0.08] bg-[#03050F] py-14 px-5 sm:px-8">
+    <footer className="border-t border-white/[0.08] bg-[#05060A] py-14 px-5 sm:px-8">
       <div className="max-w-6xl mx-auto">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10">
           {/* Brand */}
@@ -72,7 +72,7 @@ export default function Footer({ t, lang, onSelectLang }: FooterProps) {
             <a href="#curriculum" className="text-sm text-[#8E99C0] hover:text-white transition">
               {t.nav.skills}
             </a>
-            <a href="#faq" className="text-sm text-[#8E99C0] hover:text-white transition">
+            <a href="#contact" className="text-sm text-[#8E99C0] hover:text-white transition">
               {t.nav.contact}
             </a>
           </nav>

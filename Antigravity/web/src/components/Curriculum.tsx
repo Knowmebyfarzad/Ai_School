@@ -65,21 +65,21 @@ export default function Curriculum({ t }: { t: LocaleData }) {
   return (
     <section
       id="curriculum"
-      className="relative py-20 sm:py-28 px-5 sm:px-8"
+      className="relative py-20 sm:py-28 px-5 sm:px-8 bg-[#07080D]"
       style={{
         background:
-          "radial-gradient(100% 70% at 50% 30%, rgba(29, 78, 216, 0.12) 0%, #030712 65%)",
+          "radial-gradient(100% 70% at 50% 30%, rgba(148, 163, 184, 0.08) 0%, #07080D 65%)",
       }}
     >
       <div className="max-w-6xl mx-auto">
         {/* Header */}
         <div className="text-center mb-12">
-          <p className="text-xs font-bold tracking-[0.2em] uppercase text-blue-300 mb-3">
+          <p className="text-xs font-bold tracking-[0.2em] uppercase text-[#D6C7B2] mb-3">
             {t.curriculum.eyebrow}
           </p>
           <h2 className="text-3xl sm:text-5xl font-extrabold text-white tracking-tight">
             {t.curriculum.titleStart}{" "}
-            <span className="bg-gradient-to-r from-blue-300 via-blue-400 to-indigo-400 bg-clip-text text-transparent">
+            <span className="bg-gradient-to-r from-[#F5EFE6] via-[#D6C7B2] to-[#94A3B8] bg-clip-text text-transparent">
               {t.curriculum.titleAccent}
             </span>
           </h2>

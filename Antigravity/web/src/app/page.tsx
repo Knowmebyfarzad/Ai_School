@@ -8,6 +8,7 @@ import VisionPoster from "@/components/VisionPoster";
 import StorySection from "@/components/StorySection";
 import Curriculum from "@/components/Curriculum";
 import Faq from "@/components/Faq";
+import ContactSection from "@/components/ContactSection";
 import Footer from "@/components/Footer";
 
 export default function HomePage() {
@@ -30,7 +31,7 @@ export default function HomePage() {
   const t = getLocale(lang);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#030712]">
+    <div className="min-h-screen flex flex-col bg-[#07080D]">
       <Navbar t={t} lang={lang} onSelectLang={setLang} />
       <main className="flex-1">
         <Hero t={t} />
@@ -38,6 +39,7 @@ export default function HomePage() {
         <StorySection t={t} lang={lang} />
         <Curriculum t={t} />
         <Faq t={t} />
+        <ContactSection t={t} />
       </main>
       <Footer t={t} lang={lang} onSelectLang={setLang} />
     </div>

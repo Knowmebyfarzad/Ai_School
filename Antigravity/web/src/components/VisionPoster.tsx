@@ -38,18 +38,18 @@ export default function VisionPoster({ t }: { t: LocaleData }) {
       ref={ref}
       id="credibility"
       aria-label="100K followers"
-      className="relative overflow-hidden min-h-[78vh] flex items-center justify-center py-24 px-6 text-center bg-[#030712]"
+      className="relative overflow-hidden min-h-[78vh] flex items-center justify-center py-24 px-6 text-center bg-[#07080D]"
     >
       {/* Soft radial aura & subtle orbital ring to blend seamlessly with Hero above */}
       <div
         className="absolute inset-0 pointer-events-none"
         style={{
           background:
-            "radial-gradient(ellipse 68% 54% at 50% 50%, rgba(29, 78, 216, 0.16) 0%, rgba(10, 20, 48, 0.45) 42%, transparent 72%)",
+            "radial-gradient(ellipse 68% 54% at 50% 50%, rgba(148, 163, 184, 0.1) 0%, rgba(15, 18, 28, 0.4) 42%, transparent 72%)",
         }}
       />
       <div
-        className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(620px,92vw)] aspect-square rounded-full border border-blue-400/10 pointer-events-none"
+        className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(620px,92vw)] aspect-square rounded-full border border-white/[0.06] pointer-events-none"
         aria-hidden="true"
       />
       <div className="vision-beam" aria-hidden="true" />

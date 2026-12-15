@@ -75,6 +75,15 @@ export interface LocaleData {
     titleAccent: string;
     items: FaqItem[];
   };
+  contact: {
+    eyebrow: string;
+    titleStart: string;
+    titleAccent: string;
+    desc: string;
+    ctaIg: string;
+    ctaEmail: string;
+    role: string;
+  };
   footer: {
     tag: string;
     quick: string;
@@ -216,6 +225,15 @@ export const I18N: Record<"en" | "fa", LocaleData> = {
         },
       ],
     },
+    contact: {
+      eyebrow: "Contact",
+      titleStart: "Let's build",
+      titleAccent: "something remarkable",
+      desc: "Available for creative direction, brand campaigns, and AI visual production. Reach out directly to start a conversation.",
+      ctaIg: "Message on Instagram",
+      ctaEmail: "Send an Email",
+      role: "Founder & Creative Director",
+    },
     footer: {
       tag: "Creative AI direction, visual systems, and storytelling.",
       quick: "Quick links",
@@ -351,9 +369,18 @@ export const I18N: Record<"en" | "fa", LocaleData> = {
         },
         {
           q: "چطور می‌توانیم همکاری کنیم؟",
-          a: "از طریق دکمه گفتگو یا صفحه اینستاگرام می‌توانید برای همکاری‌های برندینگ، تولید محتوا و پروژه‌های خلاقانه در ارتباط باشید.",
+          a: "از طریق بخش تماس با ما یا صفحه اینستاگرام می‌توانید برای همکاری‌های برندینگ، تولید محتوا و پروژه‌های خلاقانه در ارتباط باشید.",
         },
       ],
+    },
+    contact: {
+      eyebrow: "تماس با ما",
+      titleStart: "بیایید با هم",
+      titleAccent: "اثر ماندگار بسازیم",
+      desc: "برای کارگردانی خلاقانه، کمپین‌های برند و تولید محتوای بصری با هوش مصنوعی می‌توانید مستقیماً در ارتباط باشید.",
+      ctaIg: "پیام در اینستاگرام",
+      ctaEmail: "ارسال ایمیل",
+      role: "مؤسس و کارگردان خلاق",
     },
     footer: {
       tag: "کارگردانی خلاقانه با AI، سیستم‌های بصری و داستان‌سرایی.",

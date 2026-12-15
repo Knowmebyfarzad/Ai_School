@@ -303,20 +303,27 @@ function skipIntro() {
 }
 
 /* ── cards ───────────────────────────────────────────────── */
-const CELLS = [
-  [IMG.B, 1, 1], [IMG.A, 1, 0], [IMG.A, 0, 1], [IMG.A, 1, 1],
-  [IMG.B, 0, 0], [IMG.B, 1, 0], [IMG.C, 1, 0], [IMG.C, 0, 0],
-  [IMG.B, 0, 1], [IMG.A, 0, 0], [IMG.C, 0, 1], [IMG.C, 1, 1]
+const CARD_URLS = [
+  '/assets/story-cards/card-1.webp',
+  '/assets/story-cards/card-2.webp',
+  '/assets/story-cards/card-3.webp',
+  '/assets/story-cards/card-4.webp',
+  '/assets/story-cards/card-5.webp',
+  '/assets/story-cards/card-6.webp',
+  '/assets/story-cards/card-7.webp',
+  '/assets/story-cards/card-8.webp',
+  '/assets/story-cards/card-9.webp',
 ];
+const CELLS = Array.from({ length: 12 }, (_, i) => CARD_URLS[i % CARD_URLS.length]);
 function buildCards() {
   cardsEl.innerHTML = '';
   cards = [];
-  CELLS.forEach((c, i) => {
+  CELLS.forEach((url) => {
     const d = document.createElement('div');
     d.className = 'card';
-    d.style.backgroundImage = 'url(' + c[0] + ')';
-    d.style.backgroundSize = '200% 200%';
-    d.style.backgroundPosition = (c[1] ? 100 : 0) + '% ' + (c[2] ? 100 : 0) + '%';
+    d.style.backgroundImage = 'url(' + url + ')';
+    d.style.backgroundSize = 'cover';
+    d.style.backgroundPosition = 'center center';
     cardsEl.appendChild(d);
     cards.push({ el: d, x: 0, y: 0, r: 0, s: 1, o: 0, tx: 0, ty: 0, tr: 0, ts: 1, to: 0 });
   });

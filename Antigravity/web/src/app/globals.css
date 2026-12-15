@@ -38,7 +38,7 @@ html {
 
 body {
   font-family: var(--font-sans);
-  background-color: #030712;
+  background-color: #07080d;
   color: #f3f4f6;
   overflow-x: hidden;
 }
@@ -47,42 +47,42 @@ body {
   width: 9px;
 }
 ::-webkit-scrollbar-track {
-  background: #03050f;
+  background: #05060a;
 }
 ::-webkit-scrollbar-thumb {
-  background: #1e294f;
+  background: #232736;
   border-radius: 99px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #30417a;
+  background: #353b52;
 }
 
 /* ── Hero & Vision Animations ──────────────────────────────── */
 .hero-title-grad {
-  background: linear-gradient(180deg, #ffffff 0%, #93c5fd 100%);
+  background: linear-gradient(180deg, #ffffff 0%, #d4d8e2 58%, #9ca3b5 100%);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 
 .glass-pill {
-  background: rgba(255, 255, 255, 0.035);
+  background: rgba(255, 255, 255, 0.04);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .btn-glow {
-  box-shadow: 0 0 26px rgba(59, 130, 246, 0.38);
+  box-shadow: 0 0 24px rgba(214, 199, 178, 0.16);
   transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.3, 1), box-shadow 0.28s ease;
 }
 .btn-glow:hover {
-  box-shadow: 0 0 38px rgba(59, 130, 246, 0.72);
+  box-shadow: 0 0 34px rgba(214, 199, 178, 0.32);
   transform: translateY(-2px);
 }
 
 .nav-glow {
-  box-shadow: 0 0 18px rgba(59, 130, 246, 0.85);
+  box-shadow: 0 0 14px rgba(226, 232, 240, 0.55);
 }
 
 /* ── Apple Liquid Glass Header ─────────────────────────────── */
@@ -105,16 +105,15 @@ body {
 .liquid-glass-menu {
   background: linear-gradient(
     145deg,
-    rgba(16, 28, 62, 0.94) 0%,
-    rgba(9, 16, 38, 0.96) 100%
+    rgba(22, 25, 34, 0.96) 0%,
+    rgba(12, 14, 20, 0.98) 100%
   );
-  backdrop-filter: blur(24px) saturate(160%);
-  -webkit-backdrop-filter: blur(24px) saturate(160%);
-  border: 1px solid rgba(147, 197, 253, 0.34);
+  backdrop-filter: blur(24px) saturate(150%);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.18);
   box-shadow:
     0 24px 60px rgba(0, 0, 0, 0.88),
-    0 0 28px rgba(59, 130, 246, 0.22),
-    inset 0 1px 0 rgba(255, 255, 255, 0.38);
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
 }
 
 .liquid-glass-pill {
@@ -135,7 +134,7 @@ body {
 #story {
   position: relative;
   height: 540vh;
-  background: radial-gradient(110% 80% at 50% 10%, rgba(29, 78, 216, 0.14) 0%, #030712 58%);
+  background: radial-gradient(110% 80% at 50% 10%, rgba(148, 163, 184, 0.08) 0%, #07080d 58%);
 }
 #story::before {
   content: "";
@@ -363,7 +362,7 @@ body {
 .blackout {
   position: absolute;
   inset: 0;
-  background: #030712;
+  background: #07080d;
   opacity: 0;
   z-index: 8;
   pointer-events: none;

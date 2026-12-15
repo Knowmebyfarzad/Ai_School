@@ -31,7 +31,7 @@ export default function Navbar({ t, lang, onSelectLang }: NavbarProps) {
     { href: "#credibility", label: t.nav.about },
     { href: "#story", label: t.nav.projects },
     { href: "#curriculum", label: t.nav.skills },
-    { href: "#faq", label: t.nav.contact },
+    { href: "#contact", label: t.nav.contact },
   ];
 
   return (
@@ -45,7 +45,7 @@ export default function Navbar({ t, lang, onSelectLang }: NavbarProps) {
           <div className="liquid-glass rounded-full px-4 sm:px-6 py-2.5 flex items-center justify-between gap-4">
             {/* Logo & Subtitle */}
             <a href="#top" className="flex items-center gap-3 shrink-0">
-              <span className="text-xl sm:text-2xl font-bold tracking-wider bg-gradient-to-r from-white to-blue-400 bg-clip-text text-transparent drop-shadow-[0_0_12px_rgba(59,130,246,0.45)]">
+              <span className="text-xl sm:text-2xl font-bold tracking-wider bg-gradient-to-r from-white to-[#D6C7B2] bg-clip-text text-transparent drop-shadow-[0_0_12px_rgba(214,199,178,0.3)]">
                 AV
               </span>
               <span className="h-5 w-px bg-white/20" aria-hidden="true" />
@@ -53,7 +53,7 @@ export default function Navbar({ t, lang, onSelectLang }: NavbarProps) {
                 <strong className="text-xs sm:text-sm font-semibold text-white tracking-wide">
                   Amirreza Vision
                 </strong>
-                <span className="text-[10px] text-blue-300/80 hidden sm:block">
+                <span className="text-[10px] text-slate-400 hidden sm:block">
                   {t.nav.role}
                 </span>
               </span>
@@ -76,7 +76,7 @@ export default function Navbar({ t, lang, onSelectLang }: NavbarProps) {
                 >
                   {item.label}
                   {item.active && (
-                    <span className="absolute bottom-0 left-0 w-full h-[2px] bg-blue-400 rounded-full nav-glow" />
+                    <span className="absolute bottom-0 left-0 w-full h-[2px] bg-[#D6C7B2] rounded-full nav-glow" />
                   )}
                 </a>
               ))}
@@ -132,7 +132,7 @@ export default function Navbar({ t, lang, onSelectLang }: NavbarProps) {
               </div>
 
               <a
-                href="#faq"
+                href="#contact"
                 className="hidden sm:inline-flex liquid-glass-pill text-xs sm:text-sm font-medium text-white px-4 py-1.5 rounded-full items-center gap-2 hover:bg-white/10 transition btn-glow"
               >
                 <span>{t.nav.talk}</span>
