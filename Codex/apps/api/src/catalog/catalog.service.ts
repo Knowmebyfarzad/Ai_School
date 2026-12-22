@@ -290,6 +290,18 @@ export class CatalogService {
     return { ...item, byteSize: item.byteSize.toString() };
   }
 
+  async deleteMedia(id: string, actorUserId: string, requestId: string) {
+    const item = await this.database.mediaAsset.findUnique({ where: { id } });
+    if (!item) throw new NotFoundException("Media asset not found.");
+    await this.database.$transaction([
+      this.database.lessonMedia.deleteMany({ where: { mediaAssetId: id } }),
+      this.database.mediaAsset.delete({ where: { id } }),
+    ]);
+    await unlink(this.mediaPath(item.storageKey)).catch(() => undefined);
+    await this.audit(actorUserId, "MEDIA_DELETED", "MEDIA", id, requestId);
+    return { status: "ok" };
+  }
+
   mediaPath(storageKey: string) {
     const root = resolve(this.environment.mediaRoot);
     const target = resolve(join(root, storageKey));

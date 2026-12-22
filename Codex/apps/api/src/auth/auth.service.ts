@@ -338,7 +338,8 @@ export class AuthService {
   }
 
   async authenticate(request: Request): Promise<AuthenticatedUser> {
-    const presented = bearerValue(request);
+    const queryToken = request.method === "GET" && request.path.includes("/learning/lessons/") && typeof request.query?.token === "string" ? request.query.token : undefined;
+    const presented = bearerValue(request) ?? queryToken;
     if (!presented) throw new UnauthorizedException("Authentication is required.");
     let claims;
     try {

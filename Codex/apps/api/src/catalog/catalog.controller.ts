@@ -114,4 +114,10 @@ export class AdminCatalogController {
     const item = await this.catalog.getMedia(id);
     response.sendFile(this.catalog.mediaPath(item.storageKey), { headers: { "Content-Type": item.mimeType, "Content-Disposition": `attachment; filename="${item.originalFilename.replace(/["\r\n]/g, "")}"` } });
   }
+
+  @Delete("media/:id")
+  @RequirePermissions("catalog.write")
+  deleteMedia(@Param("id") id: string, @Req() request: Request, @Res({ passthrough: true }) response: Response) {
+    return this.catalog.deleteMedia(id, currentUser(request)!.id, response.locals.requestId);
+  }
 }
