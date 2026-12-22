@@ -13,6 +13,9 @@ export class LearningController {
   @Get("dashboard")
   dashboard(@Query() query: LearningLocaleQueryDto, @Req() request: Request) { return this.learning.dashboard(currentUser(request)!.id, query.locale); }
 
+  @Get("subscription")
+  subscription(@Query() query: LearningLocaleQueryDto, @Req() request: Request) { return this.learning.subscriptionStatus(currentUser(request)!.id, query.locale); }
+
   @Get("orders")
   orders(@Query() query: LearningPageQueryDto, @Req() request: Request) { return this.learning.listOrders(currentUser(request)!.id, query.page, query.pageSize, query.status); }
 
@@ -38,9 +41,18 @@ export class LearningController {
   licenses(@Query() query: LearningPageQueryDto, @Req() request: Request) { return this.learning.listOwnLicenses(currentUser(request)!.id, query.page, query.pageSize); }
 
   @Get("learning/lessons/:lessonId/media/:mediaId")
-  async media(@Param("lessonId") lessonId: string, @Param("mediaId") mediaId: string, @Req() request: Request, @Res() response: Response) {
+  async media(@Param("lessonId") lessonId: string, @Param("mediaId") mediaId: string, @Query("stream") stream: string | undefined, @Req() request: Request, @Res() response: Response) {
     const file = await this.learning.getStudentMedia(currentUser(request)!.id, lessonId, mediaId);
-    response.sendFile(file.path, { headers: { "Content-Type": file.mimeType, "Content-Disposition": `attachment; filename="${file.filename.replace(/["\r\n]/g, "")}"`, "Content-Length": file.byteSize } });
+    const safeName = file.filename.replace(/["\r\n]/g, "");
+    const isStream = stream === "1" || stream === "true";
+    response.sendFile(file.path, {
+      headers: {
+        "Content-Type": file.mimeType,
+        "Content-Disposition": isStream ? `inline; filename="${safeName}"` : `attachment; filename="${safeName}"`,
+        "Cache-Control": "no-store, private",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
   }
 }
 

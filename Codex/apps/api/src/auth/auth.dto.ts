@@ -6,7 +6,7 @@ export class RegisterDto {
   email!: string;
 
   @IsString()
-  @MinLength(12)
+  @MinLength(8)
   @MaxLength(128)
   password!: string;
 
@@ -59,7 +59,7 @@ export class PasswordResetRequestDto extends ResendVerificationDto {}
 
 export class PasswordResetDto extends EmailTokenDto {
   @IsString()
-  @MinLength(12)
+  @MinLength(8)
   @MaxLength(128)
   newPassword!: string;
 }
@@ -71,7 +71,7 @@ export class ChangePasswordDto {
   currentPassword!: string;
 
   @IsString()
-  @MinLength(12)
+  @MinLength(8)
   @MaxLength(128)
   newPassword!: string;
 }

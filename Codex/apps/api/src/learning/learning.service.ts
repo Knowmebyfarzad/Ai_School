@@ -227,7 +227,24 @@ export class LearningService {
     const active = enrollments.items.filter((item) => item.access.active);
     const lessons = active.flatMap((item) => item.courses.flatMap((course: any) => course.lessons));
     const latest = lessons.filter((lesson: any) => lesson.progress.lastViewedAt).sort((a: any, b: any) => new Date(b.progress.lastViewedAt).getTime() - new Date(a.progress.lastViewedAt).getTime())[0] ?? null;
-    return { profile, locale: enrollments.locale, fallbackUsed: enrollments.fallbackUsed, counts: { orders: orders.total, enrollments: enrollments.items.length, activeEnrollments: active.length, completedLessons: lessons.filter((lesson: any) => lesson.progress.completed).length, accessibleLessons: lessons.length }, recentOrders: orders.items, enrollments: enrollments.items.slice(0, 5), continueLearning: latest ? { lessonId: latest.id, title: latest.title, positionSeconds: latest.progress.positionSeconds, lastViewedAt: latest.progress.lastViewedAt } : null, notifications: { items: [], available: false, reason: "NOT_IMPLEMENTED_IN_PHASE_8" } };
+    return { profile, locale: enrollments.locale, fallbackUsed: enrollments.fallbackUsed, counts: { orders: orders.total, enrollments: enrollments.items.length, activeEnrollments: active.length, completedLessons: lessons.filter((lesson: any) => lesson.progress.completed).length, accessibleLessons: lessons.length }, subscription: { active: active.length > 0, activeCount: active.length, totalEnrollments: enrollments.items.length, activePackages: active.map((item) => ({ id: item.id, slug: item.slug, title: item.title, status: item.access.status })) }, recentOrders: orders.items, enrollments: enrollments.items.slice(0, 5), continueLearning: latest ? { lessonId: latest.id, title: latest.title, positionSeconds: latest.progress.positionSeconds, lastViewedAt: latest.progress.lastViewedAt } : null, notifications: { items: [], available: false, reason: "NOT_IMPLEMENTED_IN_PHASE_8" } };
+  }
+
+  async subscriptionStatus(userId: string, requestedLocale?: string) {
+    const enrollments = await this.listEnrollments(userId, requestedLocale);
+    const active = enrollments.items.filter((item) => item.access.active);
+    return {
+      locale: enrollments.locale,
+      active: active.length > 0,
+      activeCount: active.length,
+      totalEnrollments: enrollments.items.length,
+      activePackages: active.map((item) => ({
+        id: item.id,
+        slug: item.slug,
+        title: item.title,
+        status: item.access.status,
+      })),
+    };
   }
 
   async adminUserLearning(userId: string, requestedLocale?: string) {

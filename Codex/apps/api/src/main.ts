@@ -14,6 +14,12 @@ async function bootstrap() {
     logger: new ConsoleLogger({ json: true, colors: false, prefix: "ai-school-api" }),
   });
   app.setGlobalPrefix("api");
+  app.enableCors({
+    origin: env.appOrigin,
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-CSRF-Token", "X-Request-Id"],
+  });
   app.use(requestContext);
   app.use((_request: Request, response: Response, next: NextFunction) => {
     response.setHeader("X-Content-Type-Options", "nosniff");

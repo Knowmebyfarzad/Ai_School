@@ -9,6 +9,12 @@ import { JwtAuthGuard, currentUser } from "./auth.guard.js";
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
+  @Post("check-email")
+  @UseGuards(AuthRateLimitGuard)
+  checkEmail(@Body() body: ResendVerificationDto) {
+    return this.auth.checkEmail(body.email);
+  }
+
   @Post("register")
   @UseGuards(AuthRateLimitGuard)
   async register(@Body() body: RegisterDto, @Req() request: Request, @Res({ passthrough: true }) response: Response) {

@@ -20,6 +20,12 @@ export type AppEnvironment = {
   jwtClockSkewSeconds: number;
   appOrigin: string;
   notificationWebhookUrl: string;
+  smtpHost: string;
+  smtpPort: number;
+  smtpSecure: boolean;
+  smtpUser: string;
+  smtpPass: string;
+  smtpFrom: string;
   sessionSecure: boolean;
   sessionSameSite: "lax" | "strict" | "none";
   mediaMaxBytes: number;
@@ -80,7 +86,7 @@ export const loadEnvironment = (env: NodeJS.ProcessEnv = process.env): AppEnviro
   const accessTokenTtlSeconds = integer(required(env, "ACCESS_TOKEN_TTL_SECONDS", "900"), "ACCESS_TOKEN_TTL_SECONDS");
   const refreshTokenTtlSeconds = integer(required(env, "REFRESH_TOKEN_TTL_SECONDS", "2592000"), "REFRESH_TOKEN_TTL_SECONDS");
   if (accessTokenTtlSeconds < 60 || accessTokenTtlSeconds >= refreshTokenTtlSeconds) throw new Error("ACCESS_TOKEN_TTL_SECONDS must be at least 60 seconds and shorter than REFRESH_TOKEN_TTL_SECONDS");
-  const appOrigin = required(env, "APP_ORIGIN", nodeEnv === "production" ? undefined : "http://localhost:8080");
+  const appOrigin = required(env, "APP_ORIGIN", nodeEnv === "production" ? undefined : "http://localhost:3000");
   if (nodeEnv === "production" && !appOrigin.startsWith("https://")) throw new Error("APP_ORIGIN must use HTTPS in production");
   const sessionSecure = boolean(required(env, "SESSION_SECURE", nodeEnv === "production" ? "true" : "false"), "SESSION_SECURE");
   if (nodeEnv === "production" && !sessionSecure) throw new Error("SESSION_SECURE must be true in production");
@@ -115,6 +121,12 @@ export const loadEnvironment = (env: NodeJS.ProcessEnv = process.env): AppEnviro
     jwtClockSkewSeconds: integer(required(env, "JWT_CLOCK_SKEW_SECONDS", "5"), "JWT_CLOCK_SKEW_SECONDS"),
     appOrigin,
     notificationWebhookUrl: (env.NOTIFICATION_WEBHOOK_URL ?? "").trim(),
+    smtpHost: (env.SMTP_HOST ?? "").trim(),
+    smtpPort: integer(required(env, "SMTP_PORT", "587"), "SMTP_PORT"),
+    smtpSecure: boolean(required(env, "SMTP_SECURE", "false"), "SMTP_SECURE"),
+    smtpUser: (env.SMTP_USER ?? "").trim(),
+    smtpPass: (env.SMTP_PASS ?? "").trim(),
+    smtpFrom: (env.SMTP_FROM ?? env.SMTP_USER ?? "no-reply@amirrezavision.local").trim(),
     sessionSecure,
     sessionSameSite,
     mediaMaxBytes: integer(required(env, "MEDIA_MAX_BYTES", "524288000"), "MEDIA_MAX_BYTES"),

@@ -110,6 +110,15 @@ export class AuthService {
     };
   }
 
+  async checkEmail(email: string) {
+    const emailNormalized = normalizeEmail(email);
+    const existing = await this.database.user.findUnique({
+      where: { emailNormalized },
+      select: { id: true },
+    });
+    return { exists: Boolean(existing) };
+  }
+
   async register(input: { email: string; password: string; displayName?: string }, requestId: string, ipSummary?: string) {
     const emailNormalized = normalizeEmail(input.email);
     const existing = await this.database.user.findUnique({ where: { emailNormalized } });
