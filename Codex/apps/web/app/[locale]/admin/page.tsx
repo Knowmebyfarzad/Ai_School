@@ -1,6 +1,7 @@
 "use client";
 
-import { FormEvent, useCallback, useState } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
+import { apiBase, useProtectedSession } from "../../session";
 
 type ApiEnvelope<T> = { data: T };
 type User = { id: string; email: string; displayName: string | null; status: string; roles: string[] };
@@ -11,7 +12,6 @@ type Category = { id: string; slug: string; status: string; translations: Transl
 type Media = { id: string; originalFilename: string; status: string; mimeType: string; byteSize: string | number };
 type DashboardData = { users: { items: User[]; total: number }; packages: Package[]; courses: Course[]; categories: Category[]; media: Media[] };
 
-const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL ?? "/api/v1";
 
 async function request<T>(path: string, token: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
@@ -26,9 +26,8 @@ async function request<T>(path: string, token: string, init?: RequestInit): Prom
 const translation = (title: string) => [{ localeCode: "en", title, description: title }];
 
 export default function AdminPage() {
-  const [token, setToken] = useState("");
-  const [email, setEmail] = useState("admin@example.com");
-  const [password, setPassword] = useState("");
+  const { session, logout } = useProtectedSession("admin");
+  const token = session?.accessToken ?? "";
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -54,17 +53,10 @@ export default function AdminPage() {
     setDashboard({ users, packages, courses, categories, media });
   }, []);
 
-  async function login(event: FormEvent) {
-    event.preventDefault(); setBusy(true); setError("");
-    try {
-      const response = await fetch(`${apiBase}/auth/login`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password }) });
-      const body = await response.json() as ApiEnvelope<{ accessToken: string }> | { message?: string };
-      if (!response.ok) throw new Error((body as { message?: string }).message ?? "Login failed");
-      const accessToken = (body as ApiEnvelope<{ accessToken: string }>).data.accessToken;
-      setToken(accessToken); await loadDashboard(accessToken);
-    } catch (reason) { setError(reason instanceof Error ? reason.message : "Login failed"); }
-    finally { setBusy(false); }
-  }
+  useEffect(() => {
+    if (!token) return;
+    loadDashboard(token).catch(reason => setError(reason.message));
+  }, [loadDashboard, token]);
 
   async function mutate(event: FormEvent, path: string, body: unknown, reset: () => void) {
     event.preventDefault(); if (!token) return; setBusy(true); setError("");
@@ -97,9 +89,9 @@ export default function AdminPage() {
     finally { setBusy(false); }
   }
 
-  if (!token) return <main className="admin-shell"><section className="admin-card admin-login"><p className="brand">AI School Administration</p><h1>Secure content workspace</h1><p className="muted">Sign in with an administrator account. Access tokens stay in memory and refresh credentials remain in HttpOnly cookies.</p><form onSubmit={login} className="stack"><label>Email<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label><label>Password<input type="password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>{error && <p className="error">{error}</p>}<button className="action" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button></form></section></main>;
+  if (!token) return null;
 
-  return <main className="admin-page"><header className="admin-header"><div><p className="brand">AI School Administration</p><h1>Content and access control</h1></div><button className="button secondary" onClick={() => { setToken(""); setDashboard(null); }}>Sign out</button></header>{error && <p className="error">{error}</p>}
+  return <main className="admin-page"><header className="admin-header"><div><a className="brand" href="/">Amirreza Vision · Home</a><h1>Content and access control</h1></div><button className="button secondary" onClick={logout}>Sign out</button></header>{error && <p className="error">{error}</p>}
     <section className="stat-grid"><article><span>Users</span><strong>{dashboard?.users.total ?? "—"}</strong></article><article><span>Packages</span><strong>{dashboard?.packages.length ?? "—"}</strong></article><article><span>Courses</span><strong>{dashboard?.courses.length ?? "—"}</strong></article><article><span>Media assets</span><strong>{dashboard?.media.length ?? "—"}</strong></article></section>
     <section className="admin-grid"><article className="admin-card"><div className="card-heading"><h2>Packages</h2><span className="pill">Translations + publishing</span></div><form onSubmit={(event) => mutate(event, "/admin/catalog/packages", { slug: packageSlug, baseLocale: "en", priceToman: 0, categoryIds: [], courseIds: [], translations: translation(packageTitle) }, () => { setPackageSlug(""); setPackageTitle(""); })} className="inline-form"><input aria-label="Package slug" placeholder="package-slug" value={packageSlug} onChange={(event) => setPackageSlug(event.target.value)} required /><input aria-label="Package title" placeholder="Package title" value={packageTitle} onChange={(event) => setPackageTitle(event.target.value)} required /><button className="button" disabled={busy}>Create</button></form><div className="table-wrap"><table><thead><tr><th>Title</th><th>Status</th><th>Price</th><th /></tr></thead><tbody>{dashboard?.packages.map((item) => <tr key={item.id}><td>{item.translations.find((itemTranslation) => itemTranslation.localeCode === "en")?.title ?? item.slug}</td><td><span className="pill">{item.status}</span></td><td>{item.priceToman.toLocaleString()} تومان</td><td><button className="button secondary" onClick={() => publishPackage(item)} disabled={busy}>{item.status === "PUBLISHED" ? "Unpublish" : "Publish"}</button></td></tr>)}</tbody></table></div></article>
       <article className="admin-card"><div className="card-heading"><h2>Users</h2><span className="pill">RBAC protected</span></div><div className="table-wrap"><table><thead><tr><th>Email</th><th>Status</th><th>Roles</th><th /></tr></thead><tbody>{dashboard?.users.items.map((user) => <tr key={user.id}><td>{user.email}</td><td>{user.status}</td><td>{user.roles.join(", ") || "—"}</td><td><button className="button secondary" onClick={() => toggleUser(user)} disabled={busy}>{user.status === "DISABLED" ? "Reactivate" : "Disable"}</button></td></tr>)}</tbody></table></div></article></section>
