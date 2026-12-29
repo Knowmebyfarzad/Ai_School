@@ -300,8 +300,8 @@ body {
 .card {
   position: absolute;
   width: calc(var(--cw) * 1px);
-  height: calc(var(--cw) * 1.32px);
-  margin: calc(var(--cw) * -0.66px) 0 0 calc(var(--cw) * -0.5px);
+  height: calc(var(--cw) * 1.55px);
+  margin: calc(var(--cw) * -0.775px) 0 0 calc(var(--cw) * -0.5px);
   border-radius: calc(var(--cw) * 0.075px);
   background-repeat: no-repeat;
   box-shadow: 0 calc(var(--cw) * 0.03px) calc(var(--cw) * 0.09px) rgba(4, 5, 14, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.35);

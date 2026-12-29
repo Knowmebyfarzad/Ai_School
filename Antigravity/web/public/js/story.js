@@ -323,7 +323,7 @@ function buildCards() {
     d.className = 'card';
     d.style.backgroundImage = 'url(' + url + ')';
     d.style.backgroundSize = 'cover';
-    d.style.backgroundPosition = 'center center';
+    d.style.backgroundPosition = '50% 0%';
     cardsEl.appendChild(d);
     cards.push({ el: d, x: 0, y: 0, r: 0, s: 1, o: 0, tx: 0, ty: 0, tr: 0, ts: 1, to: 0 });
   });
