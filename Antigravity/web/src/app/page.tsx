@@ -34,7 +34,7 @@ export default function HomePage() {
     <div className="min-h-screen flex flex-col bg-[#07080D]">
       <Navbar t={t} lang={lang} onSelectLang={setLang} />
       <main className="flex-1">
-        <Hero t={t} />
+        <Hero t={t} lang={lang} />
         <VisionPoster t={t} />
         <StorySection t={t} lang={lang} />
         <Curriculum t={t} />

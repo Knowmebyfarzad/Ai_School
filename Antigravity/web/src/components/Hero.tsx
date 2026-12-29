@@ -1,13 +1,15 @@
 "use client";
 
+import Link from "next/link";
 import DustParticles from "./DustParticles";
-import type { LocaleData } from "@/data/i18n";
+import { NAV_PORTFOLIO_LABEL, type Lang, type LocaleData } from "@/data/i18n";
 
 interface HeroProps {
   t: LocaleData;
+  lang?: Lang;
 }
 
-export default function Hero({ t }: HeroProps) {
+export default function Hero({ t, lang = "en" }: HeroProps) {
   return (
     <section
       id="top"
@@ -32,12 +34,12 @@ export default function Hero({ t }: HeroProps) {
           className="anim-up glass-pill px-4 py-1.5 rounded-full flex items-center gap-2.5 text-xs text-[#D6C7B2] border border-white/15 mb-7"
           style={{ animationDelay: "0.06s" }}
         >
-          <span className="w-2 h-2 rounded-full bg-[#D6C7B2] animate-pulse shadow-[0_0_10px_rgba(214,199,178,0.7)]" />
-          <span className="tracking-wide">{t.hero.pill}</span>
+          <span className="w-1.5 h-1.5 rounded-full bg-[#D6C7B2]" aria-hidden="true" />
+          <span>{t.hero.pill}</span>
         </div>
 
         {/* Main Title */}
-        <h1 className="text-5xl sm:text-7xl lg:text-8xl font-extrabold hero-title-grad leading-[1.06] tracking-tight flex flex-col items-center">
+        <h1 className="text-5xl sm:text-7xl lg:text-8xl font-semibold text-[#F4F1EA] leading-[1.06] tracking-tight rtl:tracking-normal flex flex-col items-center">
           <span className="anim-up" style={{ animationDelay: "0.14s" }}>
             {t.hero.line1}
           </span>
@@ -61,32 +63,59 @@ export default function Hero({ t }: HeroProps) {
           {t.hero.quote}
         </p>
 
+        {/* Primary CTA: View Portfolio */}
+        <div
+          className="anim-up mt-7 flex flex-wrap items-center justify-center gap-3"
+          style={{ animationDelay: "0.48s" }}
+        >
+          <Link
+            href="/portfolio"
+            className="group inline-flex items-center gap-2.5 rounded-full bg-[#F4F1EA] px-6 py-3 text-sm font-semibold text-[#07080D] transition-all duration-200 hover:bg-[#D6C7B2] active:scale-[0.98]"
+          >
+            <span>{NAV_PORTFOLIO_LABEL[lang]}</span>
+            <svg
+              viewBox="0 0 24 24"
+              className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path
+                d="M5 12h14m-6-6 6 6-6 6"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </Link>
+        </div>
+
         {/* Stats Counter Row */}
         <div
           className="anim-up grid grid-cols-3 gap-6 sm:gap-10 pt-8 w-full max-w-lg border-t border-white/10 mt-10"
           style={{ animationDelay: "0.52s" }}
         >
           <div>
-            <div className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
-              100K+
+            <div className="text-2xl sm:text-3xl font-semibold tabular-nums text-white">
+              <bdi dir="ltr">100K+</bdi>
             </div>
-            <div className="text-xs text-slate-400 tracking-wide mt-1">
+            <div className="text-xs text-slate-400 mt-1">
               {t.hero.stat1Label}
             </div>
           </div>
           <div className="relative ps-5 sm:ps-6 border-s border-white/15">
-            <div className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
-              500+
+            <div className="text-2xl sm:text-3xl font-semibold tabular-nums text-white">
+              <bdi dir="ltr">500+</bdi>
             </div>
-            <div className="text-xs text-slate-400 tracking-wide mt-1">
+            <div className="text-xs text-slate-400 mt-1">
               {t.hero.stat2Label}
             </div>
           </div>
           <div className="relative ps-5 sm:ps-6 border-s border-white/15">
-            <div className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
-              5+
+            <div className="text-2xl sm:text-3xl font-semibold tabular-nums text-white">
+              <bdi dir="ltr">5+</bdi>
             </div>
-            <div className="text-xs text-slate-400 tracking-wide mt-1">
+            <div className="text-xs text-slate-400 mt-1">
               {t.hero.stat3Label}
             </div>
           </div>

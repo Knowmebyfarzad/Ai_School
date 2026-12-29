@@ -1,7 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { LANG_LIST, type Lang, type LocaleData } from "@/data/i18n";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  LANG_LIST,
+  NAV_PANEL_LABEL,
+  NAV_PORTFOLIO_LABEL,
+  type Lang,
+  type LocaleData,
+} from "@/data/i18n";
 
 interface NavbarProps {
   t: LocaleData;
@@ -10,6 +18,8 @@ interface NavbarProps {
 }
 
 export default function Navbar({ t, lang, onSelectLang }: NavbarProps) {
+  const pathname = usePathname();
+  const isPortfolio = pathname === "/portfolio";
   const [scrolled, setScrolled] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
@@ -27,11 +37,12 @@ export default function Navbar({ t, lang, onSelectLang }: NavbarProps) {
   }, [langMenuOpen]);
 
   const links = [
-    { href: "#top", label: t.nav.home, active: true },
-    { href: "#credibility", label: t.nav.about },
-    { href: "#story", label: t.nav.projects },
-    { href: "#curriculum", label: t.nav.skills },
-    { href: "#contact", label: t.nav.contact },
+    { href: isPortfolio ? "/" : "#top", label: t.nav.home, active: !isPortfolio },
+    { href: isPortfolio ? "/#credibility" : "#credibility", label: t.nav.about },
+    { href: isPortfolio ? "/#story" : "#story", label: t.nav.projects },
+    { href: "/portfolio", label: NAV_PORTFOLIO_LABEL[lang], active: isPortfolio },
+    { href: isPortfolio ? "/#curriculum" : "#curriculum", label: t.nav.skills },
+    { href: isPortfolio ? "/#contact" : "#contact", label: t.nav.contact },
   ];
 
   return (
@@ -44,16 +55,16 @@ export default function Navbar({ t, lang, onSelectLang }: NavbarProps) {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
           <div className="liquid-glass rounded-full px-4 sm:px-6 py-2.5 flex items-center justify-between gap-4">
             {/* Logo & Subtitle */}
-            <a href="#top" className="flex items-center gap-3 shrink-0">
-              <span className="text-xl sm:text-2xl font-bold tracking-wider bg-gradient-to-r from-white to-[#D6C7B2] bg-clip-text text-transparent drop-shadow-[0_0_12px_rgba(214,199,178,0.3)]">
+            <a href={isPortfolio ? "/" : "#top"} className="flex items-center gap-3 shrink-0">
+              <span className="text-xl sm:text-2xl font-semibold text-[#F4F1EA]">
                 AV
               </span>
-              <span className="h-5 w-px bg-white/20" aria-hidden="true" />
+              <span className="h-5 w-px bg-white/15" aria-hidden="true" />
               <span className="flex flex-col leading-tight">
-                <strong className="text-xs sm:text-sm font-semibold text-white tracking-wide">
+                <strong className="text-xs sm:text-sm font-semibold text-white">
                   Amirreza Vision
                 </strong>
-                <span className="text-[10px] text-slate-400 hidden sm:block">
+                <span className="text-[11px] text-slate-400 hidden sm:block">
                   {t.nav.role}
                 </span>
               </span>
@@ -76,7 +87,7 @@ export default function Navbar({ t, lang, onSelectLang }: NavbarProps) {
                 >
                   {item.label}
                   {item.active && (
-                    <span className="absolute bottom-0 left-0 w-full h-[2px] bg-[#D6C7B2] rounded-full nav-glow" />
+                    <span className="absolute bottom-0 start-0 w-full h-[2px] bg-[#D6C7B2] rounded-full" />
                   )}
                 </a>
               ))}
@@ -131,13 +142,13 @@ export default function Navbar({ t, lang, onSelectLang }: NavbarProps) {
                 )}
               </div>
 
-              <a
-                href="#contact"
+              <Link
+                href="/auth"
                 className="hidden sm:inline-flex liquid-glass-pill text-xs sm:text-sm font-medium text-white px-4 py-1.5 rounded-full items-center gap-2 hover:bg-white/10 transition btn-glow"
               >
-                <span>{t.nav.talk}</span>
+                <span>{NAV_PANEL_LABEL[lang]}</span>
                 <span className={lang === "fa" ? "rotate-180 inline-block" : ""}>→</span>
-              </a>
+              </Link>
 
               <button
                 type="button"
@@ -189,6 +200,14 @@ export default function Navbar({ t, lang, onSelectLang }: NavbarProps) {
                 </span>
               </a>
             ))}
+            <Link
+              href="/auth"
+              onClick={() => setDrawerOpen(false)}
+              className="mt-2 px-4 py-3 rounded-2xl text-sm font-semibold flex items-center justify-between bg-[#D6C7B2] text-[#0b0d14] hover:bg-[#e5d9c7] transition"
+            >
+              <span>{NAV_PANEL_LABEL[lang]}</span>
+              <span>{lang === "fa" ? "←" : "→"}</span>
+            </Link>
             <div className="mt-3 pt-3 border-t border-white/10 flex flex-wrap gap-1.5">
               {LANG_LIST.map((item) => (
                 <button

@@ -55,23 +55,23 @@ export default function VisionPoster({ t }: { t: LocaleData }) {
       <div className="vision-beam" aria-hidden="true" />
       <DustParticles count={26} />
       <div className="relative z-10 max-w-4xl mx-auto">
-        <h2 className="v-name text-3xl sm:text-5xl lg:text-7xl font-extrabold tracking-[0.13em] leading-tight">
+        <h2 className="text-3xl sm:text-5xl lg:text-7xl font-semibold text-[#F4F1EA] tracking-[0.08em] rtl:tracking-normal leading-tight">
           AMIRREZA&nbsp;VISION
         </h2>
         <div
-          className="w-12 h-px mx-auto my-7 bg-gradient-to-r from-transparent via-blue-200/70 to-transparent"
+          className="w-12 h-px mx-auto my-7 bg-white/20"
           aria-hidden="true"
         />
-        <p className="flex items-baseline justify-center gap-2 text-xs sm:text-sm font-bold tracking-[0.34em] uppercase text-[#AAB4DC]">
-          <b className="text-3xl sm:text-4xl font-extrabold tracking-normal text-white">
-            {count}K
+        <p className="flex items-baseline justify-center gap-2.5 text-sm font-medium text-[#A3A9B8]">
+          <b className="text-3xl sm:text-4xl font-semibold tabular-nums text-white">
+            <bdi dir="ltr">{count}K</bdi>
           </b>
           <span>{t.vision.followers}</span>
         </p>
-        <p className="mt-3 text-[11px] font-bold tracking-[0.5em] uppercase text-[#7A84B2]">
+        <p className="mt-3 text-xs font-medium text-[#7A8296]">
           {t.vision.ig}
         </p>
-        <p className="mt-10 text-base sm:text-lg font-medium italic text-[#8C95C0]">
+        <p className="mt-10 text-base sm:text-lg font-normal text-[#A3A9B8]">
           {t.vision.thanks}
         </p>
       </div>

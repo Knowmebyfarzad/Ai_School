@@ -9,6 +9,24 @@ export const LANG_LIST: { code: Lang; label: string }[] = [
   { code: "ru", label: "Русский" },
 ];
 
+export const NAV_PANEL_LABEL: Record<Lang, string> = {
+  en: "My Panel",
+  fa: "پنل من",
+  pt: "Meu Painel",
+  es: "Mi Panel",
+  de: "Mein Panel",
+  ru: "Мой кабинет",
+};
+
+export const NAV_PORTFOLIO_LABEL: Record<Lang, string> = {
+  en: "View Portfolio",
+  fa: "مشاهده پورتفولیو",
+  pt: "Ver Portfólio",
+  es: "Ver Portafolio",
+  de: "Portfolio ansehen",
+  ru: "Портфолио",
+};
+
 export interface PillarPath {
   num: string;
   title: string;
@@ -103,7 +121,7 @@ export const I18N: Record<"en" | "fa", LocaleData> = {
       projects: "Projects",
       skills: "Skills",
       contact: "Contact",
-      talk: "Let's Talk",
+      talk: "My Panel",
     },
     hero: {
       pill: "AI • Content • Creativity",
@@ -251,7 +269,7 @@ export const I18N: Record<"en" | "fa", LocaleData> = {
       projects: "پروژه‌ها",
       skills: "مهارت‌ها",
       contact: "تماس",
-      talk: "گفتگو",
+      talk: "پنل من",
     },
     hero: {
       pill: "هوش مصنوعی • محتوا • خلاقیت",
@@ -392,7 +410,42 @@ export const I18N: Record<"en" | "fa", LocaleData> = {
   },
 };
 
+const STORY_OVERRIDES: Partial<
+  Record<
+    Lang,
+    {
+      process: (string | [string, number])[];
+      skyTop: [string, number][];
+    }
+  >
+> = {
+  pt: {
+    process: [["Do", 1], ["prompt", 0], "CHIP", ["ao", 1], ["produto", 0], "BREAK", ["criado", 0], ["com", 0], ["processo", 1], ["real", 0]],
+    skyTop: [["Não são apenas", 1], ["prompts", 0]],
+  },
+  es: {
+    process: [["Del", 1], ["prompt", 0], "CHIP", ["al", 1], ["producto", 0], "BREAK", ["hecho", 0], ["con", 0], ["proceso", 1], ["real", 0]],
+    skyTop: [["No son solo", 1], ["prompts", 0]],
+  },
+  de: {
+    process: [["Vom", 1], ["Prompt", 0], "CHIP", ["zum", 1], ["Produkt", 0], "BREAK", ["durch", 0], ["echten", 0], ["Prozess", 1], ["gebaut", 0]],
+    skyTop: [["Nicht nur", 1], ["Prompts", 0]],
+  },
+  ru: {
+    process: [["От", 1], ["промпта", 0], "CHIP", ["к", 1], ["продукту", 0], "BREAK", ["через", 0], ["реальный", 1], ["процесс", 0]],
+    skyTop: [["Не просто", 1], ["промпты", 0]],
+  },
+};
+
 export function getLocale(lang: Lang): LocaleData {
   if (lang === "fa") return I18N.fa;
-  return I18N.en;
+  const storyOverride = STORY_OVERRIDES[lang];
+  if (!storyOverride) return I18N.en;
+  return {
+    ...I18N.en,
+    story: {
+      ...I18N.en.story,
+      ...storyOverride,
+    },
+  };
 }

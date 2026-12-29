@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { getLocale, type Lang, type LocaleData } from "@/data/i18n";
 
 declare global {
@@ -11,9 +11,12 @@ declare global {
 }
 
 export default function StorySection({ t, lang }: { t: LocaleData; lang: Lang }) {
+  const langRef = useRef<Lang>(lang);
+  langRef.current = lang;
+
   useEffect(() => {
     window.t = (l: string, key: string) => {
-      const loc = getLocale((l as Lang) || "en");
+      const loc = getLocale((l as Lang) || langRef.current || "en");
       if (key === "mf") return [{ spacer: 1 }];
       const parts = key.split(".");
       let cur: unknown = loc;
@@ -27,11 +30,15 @@ export default function StorySection({ t, lang }: { t: LocaleData; lang: Lang })
       return cur;
     };
 
-    if (!document.querySelector('script[data-story-engine="1"]')) {
+    const existing = document.querySelector('script[data-story-engine="1"]') as HTMLScriptElement | null;
+    if (!existing) {
       const s = document.createElement("script");
       s.src = "/js/story.js";
       s.async = false;
       s.dataset.storyEngine = "1";
+      s.onload = () => {
+        window.StoryAPI?.setLocale(langRef.current);
+      };
       document.body.appendChild(s);
     } else if (window.StoryAPI) {
       window.StoryAPI.setLocale(lang);

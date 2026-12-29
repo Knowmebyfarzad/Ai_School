@@ -16,12 +16,12 @@ export default function Faq({ t }: { t: LocaleData }) {
     >
       <div className="max-w-3xl mx-auto">
         <div className="text-center mb-12">
-          <p className="text-xs font-bold tracking-[0.2em] uppercase text-[#D6C7B2] mb-3">
+          <p className="text-xs font-medium text-[#D6C7B2] mb-3">
             {t.faq.eyebrow}
           </p>
-          <h2 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
+          <h2 className="text-3xl sm:text-4xl font-semibold text-[#F4F1EA] tracking-tight rtl:tracking-normal">
             {t.faq.titleStart}{" "}
-            <span className="bg-gradient-to-r from-[#F5EFE6] to-[#94A3B8] bg-clip-text text-transparent">
+            <span className="text-[#D6C7B2]">
               {t.faq.titleAccent}
             </span>
           </h2>
@@ -33,10 +33,10 @@ export default function Faq({ t }: { t: LocaleData }) {
             return (
               <div
                 key={idx}
-                className={`rounded-2xl border transition-all duration-300 ${
+                className={`rounded-2xl border transition-colors duration-200 ${
                   isOpen
-                    ? "bg-[#090F24]/90 border-blue-400/35 shadow-[0_14px_34px_rgba(2,4,14,0.5)]"
-                    : "bg-white/[0.02] border-white/[0.07] hover:border-white/15"
+                    ? "bg-[#11141C] border-white/20"
+                    : "bg-white/[0.02] border-white/[0.08] hover:border-white/15"
                 }`}
               >
                 <button

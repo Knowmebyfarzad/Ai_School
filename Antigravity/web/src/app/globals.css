@@ -134,13 +134,13 @@ body {
 #story {
   position: relative;
   height: 540vh;
-  background: radial-gradient(110% 80% at 50% 10%, rgba(148, 163, 184, 0.08) 0%, #07080d 58%);
+  background: #07080d;
 }
 #story::before {
   content: "";
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse 70% 46% at 50% 42%, rgba(59, 130, 246, 0.16), transparent 70%);
+  background: radial-gradient(ellipse 68% 44% at 50% 42%, rgba(148, 163, 184, 0.09), transparent 70%);
   pointer-events: none;
 }
 .story-hero {
@@ -199,6 +199,25 @@ body {
   height: 100vh;
   height: 100svh;
   overflow: hidden;
+}
+.story-stage::before,
+.story-stage::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  z-index: 7;
+}
+.story-stage::before {
+  top: 0;
+  height: 16vh;
+  background: linear-gradient(to bottom, #07080d 0%, transparent 100%);
+}
+.story-stage::after {
+  bottom: 0;
+  height: 26vh;
+  background: linear-gradient(to top, #07080d 0%, rgba(7, 8, 13, 0.72) 45%, transparent 100%);
 }
 .process {
   position: absolute;
@@ -537,4 +556,45 @@ body {
   background-clip: text;
   -webkit-text-fill-color: transparent;
   filter: drop-shadow(0 3px 30px rgba(186, 200, 255, 0.3));
+}
+
+/* ── Auth Step & Micro-Interaction Motion ──────────────────── */
+@keyframes authStepEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.985);
+    filter: blur(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+.auth-step-enter {
+  animation: authStepEnter 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes authErrorShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px); }
+  45% { transform: translateX(5px); }
+  70% { transform: translateX(-3px); }
+  85% { transform: translateX(2px); }
+}
+
+.auth-error-shake {
+  animation: authErrorShake 0.38s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-up,
+  .auth-step-enter,
+  .auth-error-shake,
+  .vision-beam,
+  .vd {
+    animation: none !important;
+    transition: none !important;
+  }
 }
